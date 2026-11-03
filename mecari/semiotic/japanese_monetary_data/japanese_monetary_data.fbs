@@ -1,0 +1,70 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+namespace mecari;
+
+// How many subunits are in a unit.
+enum CurrencySubunitsType:ubyte {
+  HUNDRED = 0,  // 100, e.g. USD cents.
+  THOUSAND = 1,  // 1000, e.g. BHD fils.
+  FIVE = 2,  // 5, e.g. MRU khoums.
+  NONE = 3,  // No subunits, e.g. VUV.
+}
+
+table CurrencyInfo {
+  iso4217_code:string;  // Uppercase ISO 4217 code.
+  subunit_type:CurrencySubunitsType;
+  unit_pron_with_country:string;
+  unit_pron_without_country:string;
+  subunit_pron_with_country:string;
+  subunit_pron_without_country:string;
+
+  // Eurozone legacy codes are not considered as potential monetary amounts
+  // when prefixed with their ISO code.
+  //
+  // E.g. "ESP32" is not be considered as a monetary amount.
+  eurozone_legacy:bool;
+}
+
+enum CurrencyUnitCountryVerbalizationType:ubyte {
+  ANY = 0,  // e.g. RUB
+  WITH_COUNTRY = 1,  // e.g. AU$
+  WITHOUT_COUNTRY = 2,  // e.g. $
+}
+
+struct CurrencySymbol {
+  currency_info_index:uint16;  // Index in `JapaneseMonetaryData.currencies`.
+  verbalization_type:CurrencyUnitCountryVerbalizationType;
+}
+
+// Data for Japanese monetary amount classification and verbalization
+table JapaneseMonetaryDataBuffer {
+  currencies:[CurrencyInfo];
+  symbols:[CurrencySymbol];
+
+  // The id of a trie key is its index in the `symbols` array.
+  // Contains:
+  // 1. Uppercase ISO 4217 currency symbols.
+  // 2. Additional currency symbols.
+  // Format: Marisa v0.2 trie.
+  symbols_trie:[ubyte] (force_align: 8);
+
+  // Same as `symbols_trie` but the bytes of keys are reversed.
+  // For matching backwards.
+  reverse_symbols:[CurrencySymbol];
+  reverse_symbols_trie:[ubyte] (force_align: 8);
+
+  // Maximum UTF-8 byte length of a symbol.
+  max_symbol_len:uint16;
+}

@@ -1,0 +1,1213 @@
+:root {
+  --bg-page: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-pill-track: #eef2f6;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent-primary: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-ring: rgba(37, 99, 235, 0.18);
+  --pitch-fg: #c2410c;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.03);
+  --font-ui: -apple-system, Inter, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-ja: var(--font-ui);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.mecari-column {
+  margin: 0 auto;
+  max-width: 1020px;
+  padding: 0 1.25rem;
+  width: 100%;
+}
+
+/* Header & Intro */
+.mecari-header {
+  padding: 1.5rem 0 1rem 0;
+}
+
+.mecari-header__top {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  justify-content: space-between;
+}
+
+.mecari-brand {
+  align-items: center;
+  color: var(--text-primary);
+  display: inline-flex;
+  gap: 0.625rem;
+  text-decoration: none;
+}
+
+.mecari-brand:hover {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.mecari-brand__logo {
+  flex: 0 0 auto;
+  height: 1.875rem;
+  width: 1.875rem;
+}
+
+.mecari-brand__title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.mecari-header__nav {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mecari-header__nav a {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.825rem;
+  font-weight: 500;
+  padding: 0.28rem 0.75rem;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.mecari-header__nav a:hover {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.mecari-header__subtitle {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin: 0.55rem 0 0 0;
+  max-width: 86ch;
+}
+
+.mecari-header__subtitle strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Unified Composer & Model Switcher */
+.mecari-composer {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.mecari-composer__toolbar {
+  align-items: center;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.55rem 0.75rem;
+}
+
+.mecari-model-switcher {
+  background-color: var(--bg-pill-track);
+  border: 0;
+  border-radius: 9px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin: 0;
+  max-width: 100%;
+  padding: 0.2rem;
+}
+
+.mecari-model-pill {
+  cursor: pointer;
+  display: inline-flex;
+  margin: 0;
+  position: relative;
+  user-select: none;
+}
+
+.mecari-model-pill input[type="radio"] {
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 1px;
+}
+
+.mecari-model-pill span {
+  align-items: center;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 0.825rem;
+  font-weight: 500;
+  line-height: 1.3;
+  padding: 0.35rem 0.7rem;
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  white-space: nowrap;
+}
+
+.mecari-model-pill span::after {
+  content: attr(data-text);
+  font-weight: 600;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+}
+
+.mecari-model-pill:hover input[type="radio"]:not(:disabled) + span {
+  color: var(--text-primary);
+}
+
+.mecari-model-pill input[type="radio"]:checked + span {
+  background-color: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.mecari-model-pill input[type="radio"]:focus-visible + span {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.mecari-model-pill input[type="radio"]:disabled + span {
+  color: #94a3b8;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.mecari-help-btn {
+  align-items: center;
+  background-color: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 1.85rem;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  width: 1.85rem;
+}
+
+.mecari-help-btn svg {
+  height: 1.05rem;
+  width: 1.05rem;
+}
+
+.mecari-help-btn:hover {
+  background-color: var(--bg-pill-track);
+  color: var(--text-primary);
+}
+
+.mecari-help-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-ring);
+  color: var(--accent-primary);
+  outline: none;
+}
+
+.mecari-composer__editor {
+  background-color: #fafbfd;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.95rem 0.85rem 0.95rem;
+}
+
+.mecari-composer__editor-header {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  min-height: 1.5rem;
+}
+
+.mecari-composer__label {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+textarea#input-form-text {
+  background-color: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  color: var(--text-primary);
+  display: block;
+  field-sizing: content;
+  font-family: var(--font-ja);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 0;
+  min-height: 3.4rem;
+  padding: 0.65rem 0.85rem;
+  resize: vertical;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  width: 100%;
+}
+
+textarea#input-form-text::placeholder {
+  color: #94a3b8;
+}
+
+textarea#input-form-text:hover:not(:focus) {
+  border-color: #94a3b8;
+}
+
+textarea#input-form-text:focus {
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03), 0 0 0 3px var(--accent-ring);
+  outline: none;
+}
+
+.mecari-clear-btn {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.2rem 0.55rem;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.mecari-clear-btn:hover {
+  background-color: #f1f5f9;
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* Non-layout-shifting composer status & progress strip */
+.mecari-composer__footer {
+  background-color: var(--bg-subtle);
+  border-top: 1px solid var(--border-subtle);
+  position: relative;
+}
+
+.mecari-progress-bar {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: transparent;
+  border: 0;
+  display: block;
+  height: 2px;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  top: -1px;
+  transition: opacity 0.15s ease;
+  width: 100%;
+}
+
+.mecari-progress-bar.is-active {
+  background-color: #dbeafe;
+  opacity: 1;
+}
+
+.mecari-progress-bar::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+.mecari-progress-bar::-webkit-progress-value {
+  background-color: var(--accent-primary);
+  transition: width 0.12s linear;
+}
+
+.mecari-progress-bar::-moz-progress-bar {
+  background-color: var(--accent-primary);
+}
+
+.mecari-status-row {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  min-height: 1.9rem;
+  padding: 0.25rem 0.9rem;
+}
+
+.mecari-status-dot {
+  background-color: #10b981;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 0.45rem;
+  width: 0.45rem;
+}
+
+.mecari-status-dot.is-loading {
+  animation: mecari-pulse 1.1s ease-in-out infinite;
+  background-color: var(--accent-primary);
+}
+
+@keyframes mecari-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.mecari-status-text {
+  color: var(--text-muted);
+  flex: 1 1 auto;
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mecari-model-badge {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+/* Error Banner */
+.mecari-error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  border-radius: var(--radius-control);
+  color: #991b1b;
+  font-size: 0.875rem;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.95rem;
+}
+
+/* Results Layout */
+.mecari-results {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding-bottom: 2.5rem;
+}
+
+.mecari-results__narrow {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.mecari-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  width: 100%;
+}
+
+.mecari-card__header {
+  align-items: baseline;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  justify-content: space-between;
+  padding: 0.65rem 1.1rem;
+}
+
+.mecari-card__title {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+
+.mecari-card__subtitle {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+/* Annotated Output Toolbar */
+.mecari-ruby-toolbar {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.mecari-ruby-toolbar__primary {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.mecari-toolbar-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.45rem;
+}
+
+.mecari-toolbar-field {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.32rem;
+}
+
+.mecari-toolbar-field__label {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mecari-toolbar-field select {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.22rem 0.45rem;
+  transition: border-color 0.12s ease;
+}
+
+.mecari-toolbar-field select:hover {
+  border-color: var(--border-strong);
+}
+
+.mecari-toolbar-field select:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+  outline: none;
+}
+
+.mecari-toolbar-toggle {
+  align-items: center;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.78rem;
+  font-weight: 500;
+  gap: 0.32rem;
+  padding: 0.2rem 0.5rem;
+  user-select: none;
+}
+
+.mecari-toolbar-toggle input[type="checkbox"] {
+  accent-color: var(--accent-primary);
+  margin: 0;
+}
+
+.mecari-toolbar-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.mecari-toolbar-toggle:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+.mecari-tooltip-anchor {
+  display: inline-flex;
+  position: relative;
+}
+
+.mecari-tooltip {
+  background-color: var(--text-primary);
+  border-radius: 6px;
+  bottom: calc(100% + 7px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  color: #ffffff;
+  display: none;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 500;
+  left: 50%;
+  line-height: 1.4;
+  max-width: min(240px, calc(100vw - 1rem));
+  padding: 0.38rem 0.6rem;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  transform: translateX(calc(-50% + var(--tooltip-shift-x, 0px)));
+  width: max-content;
+  z-index: 20;
+}
+
+.mecari-tooltip::after {
+  border: 5px solid transparent;
+  border-top-color: var(--text-primary);
+  content: "";
+  left: clamp(12px, calc(50% - var(--tooltip-shift-x, 0px)), calc(100% - 12px));
+  position: absolute;
+  top: 100%;
+  transform: translateX(-50%);
+}
+
+.mecari-tooltip-anchor:not(.is-dismissed):hover .mecari-tooltip,
+.mecari-tooltip-anchor:not(.is-dismissed):focus-within .mecari-tooltip {
+  display: block;
+}
+
+.mecari-equiv-toggle {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.22rem 0.55rem;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.mecari-equiv-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.mecari-equiv-toggle[aria-expanded="true"],
+.mecari-equiv-toggle.has-active-equiv {
+  background-color: var(--accent-soft);
+  border-color: #93c5fd;
+  color: var(--accent-primary);
+}
+
+.mecari-copy-btn {
+  align-items: center;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 500;
+  justify-content: center;
+  min-width: 4.15rem;
+  padding: 0.22rem 0.5rem;
+  text-align: center;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+}
+
+.mecari-copy-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.mecari-copy-btn:focus-visible {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+  outline: none;
+}
+
+.mecari-copy-btn.is-copied {
+  background-color: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+  font-weight: 600;
+}
+
+.mecari-equiv-bar {
+  align-items: center;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  padding-top: 0.5rem;
+}
+
+.mecari-equiv-bar__label {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.mecari-equiv-check {
+  align-items: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--font-ja);
+  font-size: 0.8rem;
+  gap: 0.3rem;
+  user-select: none;
+}
+
+.mecari-equiv-check input[type="checkbox"] {
+  accent-color: var(--accent-primary);
+  margin: 0;
+}
+
+mecari-ruby.mecari-ruby-display {
+  color: var(--text-primary);
+  display: block;
+  font-family: var(--font-ja);
+  font-size: 1.75rem;
+  line-height: 2.25;
+  padding: 1rem 1rem 0.5rem 1rem;
+  white-space: pre-wrap;
+  width: 100%;
+}
+
+mecari-ruby.mecari-ruby-display:empty {
+  display: none;
+}
+
+.ruby-mecari {
+  transition: background-color 0.1s ease;
+}
+
+.ruby-mecari:hover {
+  background-color: #f1f5f9;
+}
+
+.ruby-mecari rt {
+  color: #334155;
+  font-size: 54%;
+  font-weight: 500;
+}
+
+.ruby-mecari__pitch rt {
+  color: var(--pitch-fg);
+  display: inline-block;
+  font-size: 82%;
+  font-weight: 700;
+}
+
+.ruby-mecari__pitch__phrase-start {
+  vertical-align: text-top;
+}
+
+.ruby-mecari__pitch:first-child .ruby-mecari__pitch__phrase-start {
+  margin-right: -1px;
+  text-indent: -1px;
+}
+
+.ruby-mecari__pitch__down-pitch {
+  text-align: right;
+  vertical-align: middle;
+}
+
+/* Prominent Analysis Internals Toggle & Panel */
+.mecari-internals-bar {
+  width: 100%;
+}
+
+.mecari-internals-toggle {
+  align-items: center;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--font-ui);
+  gap: 0.75rem 1rem;
+  justify-content: space-between;
+  padding: 0.75rem 1.1rem;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+}
+
+.mecari-internals-toggle:hover {
+  background-color: var(--bg-subtle);
+  border-color: #93c5fd;
+}
+
+.mecari-internals-toggle:focus-visible {
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-card), 0 0 0 3px var(--accent-ring);
+  outline: none;
+}
+
+.mecari-internals-toggle[aria-expanded="true"] {
+  background-color: var(--accent-soft);
+  border-color: #93c5fd;
+}
+
+.mecari-internals-toggle__lead {
+  align-items: center;
+  display: flex;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.mecari-internals-toggle__icon {
+  background-color: var(--accent-soft);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  color: var(--accent-primary);
+  flex: 0 0 auto;
+  height: 2rem;
+  padding: 0.3rem;
+  width: 2rem;
+}
+
+.mecari-internals-toggle[aria-expanded="true"] .mecari-internals-toggle__icon {
+  background-color: var(--bg-surface);
+}
+
+.mecari-internals-toggle__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.mecari-internals-toggle__title {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mecari-internals-toggle__summary {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mecari-internals-toggle__cta {
+  align-items: center;
+  background-color: var(--accent-soft);
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  color: var(--accent-primary);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  gap: 0.3rem;
+  padding: 0.3rem 0.75rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.mecari-internals-toggle:hover .mecari-internals-toggle__cta {
+  background-color: #dbeafe;
+  color: var(--accent-hover);
+}
+
+.mecari-internals-toggle[aria-expanded="true"] .mecari-internals-toggle__cta {
+  background-color: var(--bg-surface);
+}
+
+.mecari-internals-toggle__chevron {
+  height: 0.95rem;
+  transition: transform 0.18s ease;
+  width: 0.95rem;
+}
+
+.mecari-internals-toggle[aria-expanded="true"] .mecari-internals-toggle__chevron {
+  transform: rotate(180deg);
+}
+
+.mecari-internals-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+/* Input Normalization Table */
+.mecari-norm-body {
+  overflow-x: auto;
+  padding: 0.9rem 1.1rem;
+}
+
+.mecari-norm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mecari-norm-table {
+  border-collapse: collapse;
+  font-family: var(--font-ja);
+  text-align: center;
+  width: fit-content;
+}
+
+.mecari-norm-table th,
+.mecari-norm-table td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.35rem 0.65rem;
+  vertical-align: middle;
+  white-space: preserve nowrap;
+}
+
+.mecari-norm-table__row-header {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 0.35rem 0.7rem;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.mecari-norm-table td {
+  font-size: 1.05rem;
+}
+
+.mecari-norm-table__unchanged {
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.mecari-norm-table__changed-orig {
+  background-color: #fef2f2;
+  color: #991b1b;
+  font-weight: 500;
+}
+
+.mecari-norm-table__changed-norm {
+  background-color: #eff6ff;
+  color: #1e40af;
+  font-weight: 600;
+}
+
+.mecari-norm-table td:empty::after {
+  color: #94a3b8;
+  content: "∅";
+  font-size: 0.8rem;
+}
+
+/* Full-Bleed Lattice Sections */
+.mecari-bleed-section {
+  width: 100%;
+}
+
+.mecari-bleed-section__header {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.mecari-bleed-section__viewport {
+  padding: 0 1.25rem;
+  width: 100%;
+}
+
+.mecari-lattice-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  margin: 0 auto;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.85rem 1rem;
+  width: fit-content;
+}
+
+/* Model Help Dialog */
+.mecari-dialog {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  color: var(--text-primary);
+  margin: auto;
+  max-width: min(520px, calc(100vw - 1.5rem));
+  padding: 0;
+  width: 100%;
+}
+
+.mecari-dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.36);
+}
+
+.mecari-dialog__header {
+  align-items: center;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: space-between;
+  padding: 0.7rem 1rem 0.7rem 1.15rem;
+}
+
+.mecari-dialog__title {
+  color: var(--text-primary);
+  font-size: 0.925rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+
+.mecari-dialog__close {
+  align-items: center;
+  background-color: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 1.75rem;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  width: 1.75rem;
+}
+
+.mecari-dialog__close svg {
+  height: 1rem;
+  width: 1rem;
+}
+
+.mecari-dialog__close:hover {
+  background-color: var(--bg-pill-track);
+  color: var(--text-primary);
+}
+
+.mecari-dialog__close:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-ring);
+  color: var(--accent-primary);
+  outline: none;
+}
+
+.mecari-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem 1.1rem 1.15rem;
+}
+
+.mecari-dialog__text {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.mecari-dialog__text code {
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 4px;
+  color: var(--pitch-fg);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.05rem 0.32rem;
+}
+
+.mecari-dialog__table-wrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  overflow-x: auto;
+}
+
+.mecari-help-table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+  width: 100%;
+}
+
+.mecari-help-table th,
+.mecari-help-table td {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.48rem 0.75rem;
+  white-space: nowrap;
+}
+
+.mecari-help-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.mecari-help-table th {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.mecari-help-table td[lang="ja"],
+.mecari-help-table td span[lang="ja"] {
+  color: var(--text-primary);
+  font-family: var(--font-ja);
+  font-size: 0.92rem;
+}
+
+.mecari-help-table td:first-child {
+  font-weight: 500;
+}
+
+.mecari-help-table__note {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.mecari-hidden {
+  display: none !important;
+}
+
+.mecari-invisible {
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.mecari-visually-hidden {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+}
+
+@media (max-width: 640px) {
+  .mecari-column,
+  .mecari-bleed-section__viewport {
+    padding: 0 0.85rem;
+  }
+
+  .mecari-header {
+    padding: 1.1rem 0 0.8rem 0;
+  }
+
+  .mecari-brand__title {
+    font-size: 1.2rem;
+  }
+
+  .mecari-model-switcher {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .mecari-model-pill span {
+    font-size: 0.78rem;
+    padding: 0.32rem 0.55rem;
+  }
+
+  textarea#input-form-text {
+    font-size: 1rem;
+  }
+
+  .mecari-model-badge {
+    display: none;
+  }
+
+  mecari-ruby.mecari-ruby-display {
+    font-size: 1.5rem;
+    line-height: 2;
+  }
+
+  .mecari-internals-toggle {
+    gap: 0.5rem 0.65rem;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .mecari-internals-toggle__cta {
+    font-size: 0.74rem;
+    padding: 0.25rem 0.6rem;
+  }
+
+  .mecari-dialog__body {
+    padding: 0.85rem 0.9rem 0.95rem 0.9rem;
+  }
+
+  .mecari-help-table th,
+  .mecari-help-table td {
+    padding: 0.42rem 0.45rem;
+  }
+
+  .mecari-help-table td[lang="ja"],
+  .mecari-help-table td span[lang="ja"] {
+    font-size: 0.84rem;
+  }
+
+  .mecari-help-table__note {
+    font-size: 0.72rem;
+  }
+
+  .mecari-tooltip {
+    max-width: min(220px, calc(100vw - 1.5rem));
+    text-align: left;
+  }
+}

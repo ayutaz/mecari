@@ -1,0 +1,78 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+edition = "2024";
+
+package mecari.counter_suffix.fbsproto;
+
+import "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.proto";
+
+option features.default_symbol_visibility = STRICT;
+option features.field_presence = IMPLICIT;
+
+// A FlatBuffer table is generated from this proto.
+message SuffixWordVerbalizerRules {
+  // A counter suffix spelling with any of the given prons.
+  message SufWithPron {
+    // Suffix spelling.
+    string suf = 1;
+
+    // Suffix pronunciation:
+    // * `pron` must always be present.
+    // * `reading` may additionally be provided for non-longvowelized reading.
+    //
+    // Example: pron: "とー" reading: "とう"
+    repeated string pron = 2;
+    repeated string reading = 3;
+  }
+
+  // Matched first.
+  message ExceptionRule {
+    // Match any of these counter suffix spellings.
+    // Must be unique across all exception rules.
+    repeated string suf = 1;
+
+    // Match any of these counter suffix spellings with the given prons.
+    // Must be unique across all exception rules.
+    repeated SufWithPron suf_with_pron = 7;
+
+    // Code point before the number must not be any of these.
+    repeated string code_point_before_ne = 2;
+
+    // Matchers:
+    repeated NumberMatcher num = 3;
+    repeated LastDigitMatcher last_digit = 4;
+    repeated NumTextMatcher num_text = 5;
+    DefaultMatcher otherwise = 6;
+  }
+
+  // Matched after exception rules.
+  message UniDicCategoryRule {
+    // Match any of these UniDic counter suffix categories.
+    // Must be unique across all UniDic category rules.
+    repeated string category = 1;
+    repeated NumPronSuffixMatcher num_pron = 2;
+  }
+
+  // Fall-back rules, matched last.
+  message GeneralCategoryRule {
+    // Must be unique across all general category rules.
+    GeneralCategory category = 1;
+    repeated NumPronSuffixMatcher num_pron = 2;
+  }
+
+  repeated ExceptionRule exception_rule = 1;
+  repeated UniDicCategoryRule unidic_category_rule = 2;
+  repeated GeneralCategoryRule general_category_rule = 3;
+}

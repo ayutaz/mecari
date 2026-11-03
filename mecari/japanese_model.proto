@@ -1,0 +1,80 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+edition = "2024";
+
+package mecari;
+
+import "mecari/japanese_feature_extractor_config.proto";
+import "mecari/pitch_accent/japanese_accent_feature_extractor_config.proto";
+import "subako_nlp/structured_perceptron/evaluation.proto";
+import "subako_nlp/structured_perceptron/trainer/optimizer_params.proto";
+
+import option "google/protobuf/cpp_features.proto";
+
+option features.default_symbol_visibility = STRICT;
+option features.(pb.cpp).enum_name_uses_string_view = false;
+option features.field_presence = IMPLICIT;
+
+message PitchAccentTrainerSpec {
+  bool skip_train = 1;
+  subako_nlp.OptimizerParamsProto optimizer_params = 2;
+  float margin_bonus = 3;
+  fbsproto.JapaneseAccentFeatureExtractorConfig
+      japanese_accent_feature_extractor_config = 4;
+  repeated string accent_only_training_data = 5;
+  repeated string accent_only_test_data = 6;
+}
+
+message PathTrainerSpec {
+  bool skip_train = 1;
+  subako_nlp.OptimizerParamsProto optimizer_params = 2;
+  float margin_bonus = 3;
+  fbsproto.JapaneseFeatureExtractorConfig japanese_feature_extractor_config = 4;
+}
+
+message JapaneseTrainerSpec {
+  // Paths to Japanese resources.
+  string suffix_word_verbalizer_data_path = 1;
+  string monetary_data_path = 2;
+  string time_zone_data_path = 3;
+  PathTrainerSpec path_trainer_spec = 5;
+  PitchAccentTrainerSpec pitch_accent_trainer_spec = 6;
+
+  enum PronType {
+    PRON_TYPE_INVALID = 0;
+    PRON_TYPE_PRONS = 1;
+    PRON_TYPE_READINGS = 2;
+    PRON_TYPE_TENJI = 3;
+  }
+
+  PronType pron_type = 7;
+
+  // Whether to populate the dictionary lexical accents.
+  bool populate_lexical_accents = 8;
+
+  enum OutputModelType {
+    OUTPUT_INVALID = 0;
+    OUTPUT_LINEAR = 1;
+    OUTPUT_LINEAR_PRON_ONLY = 2;
+  }
+
+  OutputModelType output_model_type = 9;
+  string foreign_to_kana_model_path = 10;
+  string pron_aligner_data_path = 11;
+}
+
+message JapaneseModelMetadata {
+  subako_nlp.evaluation.Metrics accent_metrics = 2;
+}

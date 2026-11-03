@@ -1,0 +1,156 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include "mecari/pitch_accent/accent_label.h"
+
+#include <cstddef>
+
+#include "absl/status/status.h"
+#include "absl/status/status_macros.h"
+#include "absl/status/status_matchers.h"
+#include "absl/types/span.h"
+#include "gloop/util/task/status_matchers.h"
+#include "gmock/gmock.h"
+#include "gtest/gtest.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
+#include "protobuf-matchers/protocol-buffer-matchers.h"
+#include "subako_nlp/mallocator/mallocator.h"
+#include "subako_nlp/structured_perceptron/feature.h"
+#include "subako_nlp/structured_perceptron/feature_indexer.lite.fbs.h"
+#include "subako_nlp/structured_perceptron/mutable_feature_indexer.h"
+
+namespace mecari {
+
+namespace {
+
+absl::Status InitFeatureVectors(
+    int num_moras,
+    ::subako_nlp::MAllocatorOf<subako_nlp::IndexedFloatFeature>* allocator,
+    AccentLabel* accent_label) {
+  auto& feature_vectors = *accent_label->mutable_feature_vectors();
+  feature_vectors.resize(2 * (num_moras + 1));
+  for (std::size_t i = 0; i < feature_vectors.size(); ++i) {
+    ABSL_ASSIGN_OR_RETURN(
+        auto* f, allocator->template New<subako_nlp::IndexedFloatFeature>(1));
+    f[0] = {static_cast<subako_nlp::IndexedFloatFeature::IndexType>(i), 1.0f};
+    feature_vectors[i] = absl::MakeSpan(f, 1);
+  }
+  return absl::OkStatus();
+}
+
+}  // namespace
+
+TEST(AccentLabelTest, BasicTest) {
+  AccentLabel l;
+
+  for (int i = 0; i < 100; ++i) {
+    EXPECT_EQ(l.decode_type(i), i / 2);
+    EXPECT_EQ(l.decode_begin_group(i), i % 2 == 1);
+  }
+
+  EXPECT_FALSE(l.has_predicted_accent());
+  EXPECT_FALSE(l.has_oracle_accent());
+  EXPECT_TRUE(l.predicted_feature_vector().empty());
+
+  l.set_oracle_accent(true, 1);
+  EXPECT_TRUE(l.has_oracle_accent());
+  EXPECT_EQ(l.oracle_type(), 1);
+  EXPECT_TRUE(l.oracle_begin_group());
+  EXPECT_EQ(l.GetAccent(),
+            (JapaneseAccentLabel{.phrase_start = true, .type = 1}));
+
+  ::subako_nlp::MAllocatorOf<subako_nlp::IndexedFloatFeature> allocator(
+      /*chunk_size=*/64);
+  ABSL_ASSERT_OK(InitFeatureVectors(/*num_moras=*/2, &allocator, &l));
+
+  EXPECT_EQ(l.feature_vectors_size(), 6);
+
+  subako_nlp::MutableFeatureIndexer fi{
+      subako_nlp::FeatureIndexerHashFunction::XXHASH32};
+  fi.mutable_weight_vector()->ParseFromString("0.0 1.0 2.0 0.1 0.5 0.05");
+
+  EXPECT_TRUE(l.predicted_feature_vector().empty());
+
+  l.PopulatePredictedAccent(fi);
+
+  EXPECT_EQ(l.score(), 2.0);
+  EXPECT_TRUE(l.has_predicted_accent());
+  EXPECT_FALSE(l.predicted_begin_group());  // 2 % 2 == 0
+  EXPECT_EQ(l.predicted_type(), 1);         // 2 / 2 = 1
+  EXPECT_EQ(l.GetAccent(),
+            (JapaneseAccentLabel{.phrase_start = false, .type = 1}));
+
+  EXPECT_EQ(l.oracle_feature_vector().data(), l.feature_vector(3).data());
+  EXPECT_EQ(l.predicted_feature_vector().data(), l.feature_vector(2).data());
+
+  l.clear_oracle_type();
+  EXPECT_EQ(l.oracle_feature_vector().data(), l.feature_vector(2).data());
+
+  l.clear_predicted_type();
+  EXPECT_TRUE(l.predicted_feature_vector().empty());
+}
+
+TEST(AccentLabelTest, SizeTest) {
+  EXPECT_LE(sizeof(AccentLabel), 40);
+  EXPECT_LE(sizeof(SubNodeLinearAccentLabelDebug), 24);
+}
+
+TEST(AccentLabelTest, DebugFieldsTest) {
+  AccentLabel l;
+  EXPECT_FALSE(l.has_debug());
+  EXPECT_EQ(l.debug(), nullptr);
+  EXPECT_EQ(l.mutable_debug(), nullptr);
+  EXPECT_TRUE(l.debug_feature_vectors().empty());
+
+  // Explicit allocation.
+  auto* debug = l.allocate_debug();
+  ASSERT_NE(debug, nullptr);
+  EXPECT_TRUE(l.has_debug());
+  EXPECT_EQ(l.debug(), debug);
+  EXPECT_EQ(l.mutable_debug(), debug);
+
+  debug->debug_feature_vectors.resize(2);
+  debug->debug_feature_vectors[0].push_back({"f0", 1.0f, 0, 0.1f, 0});
+  EXPECT_EQ(l.debug_feature_vectors().size(), 2);
+  EXPECT_EQ(l.debug_feature_vectors()[0].size(), 1);
+
+  // Test copy preserves debug.
+  AccentLabel copy = l;
+  EXPECT_TRUE(copy.has_debug());
+  EXPECT_NE(copy.debug(), l.debug());
+  EXPECT_EQ(copy.debug_feature_vectors().size(), 2);
+  EXPECT_EQ(copy.debug_feature_vectors()[0].size(), 1);
+
+  // Test Clear deallocates debug.
+  l.Clear();
+  EXPECT_FALSE(l.has_debug());
+  EXPECT_EQ(l.debug(), nullptr);
+}
+
+TEST(AccentLabelTest, AllowedSentinelSpanTest) {
+  AccentLabel l;
+  auto* fvs = l.mutable_feature_vectors();
+  fvs->resize(2);
+  (*fvs)[0] = AllowedSentinelSpan();
+  (*fvs)[1] = absl::Span<subako_nlp::IndexedFloatFeature>();
+
+  EXPECT_TRUE(l.is_allowed(0));
+  EXPECT_FALSE(l.is_allowed(1));
+  EXPECT_TRUE(l.feature_vector(0).empty());
+  EXPECT_NE(l.feature_vector(0).data(), nullptr);
+  EXPECT_TRUE(l.feature_vector(1).empty());
+  EXPECT_EQ(l.feature_vector(1).data(), nullptr);
+}
+
+}  // namespace mecari

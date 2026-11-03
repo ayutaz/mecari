@@ -1,0 +1,206 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+edition = "2024";
+
+package mecari;
+
+import option "google/protobuf/cpp_features.proto";
+
+option features.default_symbol_visibility = LOCAL_ALL;
+option features.(pb.cpp).string_type = STRING;
+option features.(pb.cpp).enum_name_uses_string_view = false;
+option features.field_presence = IMPLICIT;
+
+// Single primitive token used in training data annotation.
+// This proto is used for both corpus tokens and dictionary entries.
+message Token {
+  // Token's pronunciation consists of a list of parts, each of which can
+  // have its own lexical accents.
+  message PronPart {
+    string pron = 1;
+
+    // The default accent type defined in the lexicon.
+    // One word might have multiple accent types.
+    // Empty lex_accent_type means the type is unknown.
+    // The actual accent type may change depending on the context.
+    // Usually dictionary-only.
+    repeated uint32 lex_accent_type = 2;
+
+    // B/I annotation for pitch-accent.
+    message Accent {
+      bool begin_group = 1;
+      uint32 type = 2;  // 0,1,2,...
+    }
+
+    // Actual context sensitive accent label.
+    // Corpus-only.
+    Accent accent = 3;
+
+    // An optional spelling using (kanji and/or kana) for this pronunciation.
+    // For example, for the word is "10" the spelling may be "十".
+    string spelling = 4;
+  }
+
+  string surface = 1;
+  repeated PronPart pron_parts = 2;
+
+  // Optional: Reading, if different from pron (due to long-vowelization).
+  repeated PronPart reading_parts = 14;
+
+  // True if there is an explicit space before this token.
+  bool has_preceding_space = 3;
+
+  // True if this token is the last token in the sentence.
+  // Useful to define one compound in AnnotatedSentence proto.
+  bool eos = 4;
+
+  // Token type. Used as an extra annotation in training.
+  enum TokenType {
+    // Always an unique token
+    TOKEN = 0;
+
+    // One or multiple tokens
+    COMPOUND = 1;
+
+    // One or multiple tokens with a list of dictionary tags to prefer.
+    //
+    // A node that matches one of the given dictionary tags will be preferred
+    // over non-matching nodes at any given span.
+    COMPOUND_PREFER_TAGS = 3;
+
+    // Literal token. Indicates unannotated input during training.
+    LITERAL = 4;
+
+    // Pass through this token as-is.
+    // This token will become a single node in the lattice with the same
+    // pronunciation as the token.
+    PASSTHROUGH = 5;
+  }
+
+  // Corpus-only.
+  TokenType token_type = 5;
+
+  // Optional field: Part-of-speech.
+  // Dictionary-only.
+  string pos = 6;
+
+  // Next ID: 16
+  enum SemioticType {
+    NOT_SET = 0;
+
+    // An integer, using Arabic numbers, Kanji, or both, e.g. 3万.
+    INTEGER = 1;
+
+    // A decimal number, possibly with a quantity, e.g. 3.9万.
+    // The final 2 or 5 in the fractional is elongated unless it is the only
+    // fractional digit.
+    DECIMAL = 2;
+
+    // A decimal number, possibly with a quantity, e.g. 3.9万.
+    // The final 2 or 5 is not elongated.
+    DECIMAL_S = 11;
+
+    // Digit sequence where 0 is verbalized as ぜろ.
+    // The final 2 or 5 is elongated.
+    DIGITS = 3;
+
+    // Digit sequence where 0 is verbalized as ぜろ.
+    // The final 2 or 5 is not elongated.
+    DIGITS_S = 12;
+
+    // Digit sequence where 0 is verbalized as れー.
+    // The final 2 or 5 is elongated.
+    DIGITS_ZERO_REI = 4;
+
+    // Digit sequence where 0 is verbalized as れー.
+    // The final 2 or 5 is not elongated.
+    DIGITS_ZERO_REI_S = 13;
+
+    // Digit sequence where 0 is verbalized as まる.
+    // The final 2 or 5 is elongated.
+    DIGITS_ZERO_MARU = 5;
+
+    // Digit sequence where 0 is verbalized as まる.
+    // The final 2 or 5 is not elongated.
+    DIGITS_ZERO_MARU_S = 14;
+
+    // Digit sequence where digits are verbalized in "Engrish", e.g.
+    // 5 is verbalized as ふぁいぶ.
+    DIGITS_EN = 6;
+
+    // Fraction, such as 2/3 or 1⅔.
+    // Example verbalization for "2 4/9": に と きゅー ぶん の よん.
+    FRACTION = 7;
+
+    // Time of day, verbalized as 24h.
+    TIME_OF_DAY_24 = 8 [features.enforce_naming_style = STYLE_LEGACY];
+
+    // Time of day, verbalized as 12h with PM/AM (ごご/ごぜん).
+    TIME_OF_DAY_12 = 9 [features.enforce_naming_style = STYLE_LEGACY];
+
+    // Ratio, such as 1:2.
+    RATIO = 10;
+
+    // Base prefixed digits. Supported formats:
+    // 1. Binary: 0b100101
+    // 2. Octal: 0o7654321
+    // 3. Hexadecimal: 0x10AF
+    BASE_PREFIXED_DIGITS = 15;
+  }
+
+  // Corpus-only: The token has any of these semiotic types.
+  repeated SemioticType semiotic_types = 7;
+
+  export enum DictionaryTag {
+    TAG_UNKNOWN = 0;
+    TAG_VERBATIM = 1;
+    TAG_EMOJI = 2;
+    TAG_EMOJI_CONCISE = 3;
+  }
+
+  // Dictionary: The token has all of these tags.
+  // Corpus with COMPOUND_PREFER_DICTIONARY_TAGS: The token matches any of these
+  // tags.
+  repeated DictionaryTag tags = 13;
+
+  // Arbitrary information for debugging.
+  string summary = 8;
+
+  // Optional fields:
+  // Scores and contextual ids defined in mecab/mozc dictionary.
+  // cost may be signed. Cast from/to uint32_t to store it in dictionary.
+  int32 cost = 9;
+  uint32 lid = 10;
+  uint32 rid = 11;
+
+  // For dictionary entries only. If `true`, this entry is guaranteed
+  // to not be pruned from the final dictionary.
+  bool keep = 12;
+}
+
+// Single annotated sentence.
+export message AnnotatedSentence {
+  repeated Token tokens = 1;
+}
+
+// Set of annotated sentences.
+message TrainingCorpus {
+  repeated AnnotatedSentence sentences = 1;
+}
+
+// Lexicon data. Set of tokens.
+message TextDictionary {
+  repeated Token entries = 1;
+}

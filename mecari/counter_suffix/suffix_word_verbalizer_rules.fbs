@@ -1,0 +1,58 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+include "mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.fbs";
+
+namespace mecari.counter_suffix;
+
+table UniDicCategoryRuleValue {
+  num_pron:[NumPronSuffixMatcher];
+}
+
+table UniDicCategoryRuleMapping {
+  category:string (key);  // UniDic category
+  value_index:uint32;
+}
+
+table GeneralCategoryRule {
+  category:GeneralCategory (key);
+  num_pron:[NumPronSuffixMatcher];
+}
+
+table ExceptionRuleValue {
+  // Code point before the number must not be any of these.
+  code_point_before_ne:[string];
+
+  // Matchers:
+  num:[NumberMatcher];
+  last_digit:[LastDigitMatcher];
+  num_text:[NumTextMatcher];
+  otherwise:DefaultMatcher;
+}
+
+table ExceptionRuleMapping {
+  // Counter suffix spelling, optionally followed by \t and the pronunciation.
+  suf:string (key);
+  value_index:uint32;
+}
+
+table SuffixWordVerbalizerRules {
+  exception_rules_map:[ExceptionRuleMapping];
+  exception_rules_values:[ExceptionRuleValue];
+
+  unidic_rules_map:[UniDicCategoryRuleMapping];
+  unidic_rules_values:[UniDicCategoryRuleValue];
+
+  general_category_rules:[GeneralCategoryRule];
+}

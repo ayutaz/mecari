@@ -1,0 +1,57 @@
+# proto-file: mecari/corpus.proto
+# proto-message: TextDictionary
+entries {
+  surface: "有鱗"
+  pron_parts { pron: "ゆーりん" lex_accent_type: 3 }
+  reading_parts { pron: "ゆうりん" lex_accent_type: 3 }
+  summary: "Reading and pron"
+}
+entries {
+  surface: "!"
+  pron_parts { pron: "かんたんふ" }
+  tags: [TAG_VERBATIM, TAG_EMOJI_CONCISE]
+  summary: "Tags"
+}
+entries {
+  surface: "R・マドリード"
+  pron_parts { pron: "れある" lex_accent_type: 0 }
+  pron_parts { pron: "まどりーど" lex_accent_type: 3 }
+  summary: "Multiple pron parts"
+}
+entries {
+  surface: "special"
+  pron_parts { pron: "sil-s" }
+  pron_parts { pron: "∅" }
+  pron_parts { pron: "sil-m" }
+  pron_parts { pron: "sil-l" }
+  summary: "Special pron parts"
+}
+entries {
+  surface: "NHK"
+  pron_parts { pron: "えぬえちけー" lex_accent_type: 5 }
+  cost: -3056
+  lid: 14808
+  rid: 7378
+  summary: "Mecab context attributes"
+}
+entries {
+  surface: "日"
+  pron_parts { pron: "ひ" lex_accent_type: [0, 1] }
+  summary: "Homograph"
+}
+entries {
+  surface: "日"
+  pron_parts { pron: "にち" lex_accent_type: 1 }
+  summary: "Homograph"
+}
+entries {
+  surface: "日曜日"
+  pron_parts { pron: "にちよーび" lex_accent_type: 3 }
+  summary: "Prefix / predictive search"
+}
+entries {
+  surface: "17"
+  pron_parts { pron: "じゅー" lex_accent_type: 1 spelling: "十" }
+  pron_parts { pron: "しち" lex_accent_type: 2 spelling: "七" }
+  summary: "Spelling"
+}

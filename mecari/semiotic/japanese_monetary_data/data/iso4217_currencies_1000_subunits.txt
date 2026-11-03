@@ -1,0 +1,6 @@
+BHD
+IQD
+KWD
+LYD
+OMR
+TND

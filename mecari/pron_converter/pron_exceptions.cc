@@ -1,0 +1,270 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include "mecari/pron_converter/pron_exceptions.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+#include "absl/functional/function_ref.h"
+#include "absl/strings/string_view.h"
+#include "absl/types/span.h"
+#include "marisa/agent.h"
+#include "marisa/keyset.h"
+#include "marisa/trie.h"
+#include "mecari/fuzzy_pron/japanese_fuzzy_pron_match.h"
+#include "mecari/pron_converter/pron_aligner.h"
+
+namespace mecari::japanese_pron_converter {
+namespace {
+
+struct Rule {
+  absl::string_view surface;
+  std::vector<absl::string_view> prons;
+};
+
+class RuleTrie {
+ public:
+  RuleTrie() {
+    marisa::Keyset keyset;
+    Rule rules[]{
+        {"/m3", {"まいりっぽーめーとる"}},
+        {"2", {"にー"}},
+        {"5", {"ごー"}},
+        {"9", {"きゅー"}},
+        {"N/A2", {"にゅーとんまいあんぺあまいあんぺあ"}},
+        {"NM3", {"のるまるりっぽーめーとる"}},
+        {"N・m2/Wb2",
+         {"にゅーとんへーほーめーとるまいうぇーばーまいうぇーばー"}},
+        {"W/m2", {"わっとまいへーほーめーとる"}},
+        {"Wb/m2", {"うぇーばーまいへーほーめーとる"}},
+        {"cm2", {"へーほーせんちめーとる"}},
+        {"cm3", {"りっぽーせんちめーとる"}},
+        {"g/cm3", {"ぐらむまいりっぽーせんちめーとる"}},
+        {"g/m3", {"ぐらむまいりっぽーめーとる"}},
+        {"kW/m2", {"きろわっとまいへーほーめーとる"}},
+        {"kg/m3", {"きろぐらむまいりっぽーめーとる"}},
+        {"km2", {"へーほーきろめーとる"}},
+        {"m/s2", {"めーとるまいびょーまいびょー"}},
+        {"m2", {"へーほーめーとる"}},
+        {"m3", {"りっぽーめーとる"}},
+        {"mm2", {"へーほーみりめーとる"}},
+        {"mm3", {"りっぽーみりめーとる"}},
+        {"m・kg/s2", {"めーとるきろぐらむまいびょーまいびょー"}},
+        // ASCII letters
+        {"H", {"えいち"}},
+        {"h", {"えいち"}},
+        // Latin script named entities
+        {"ebay", {"いーべい"}},
+        {"naver", {"ねいばー"}},
+        // A subset of Jukujikun where the alignment between the kanji and
+        // pronunciation is not defined (e.g. 今日 きょー).
+        {"20", {"はたち"}},
+        {"20日", {"はつか"}},
+        {"20歳", {"はたち"}},
+        {"一日", {"ついたち"}},
+        {"七夕", {"たなばた"}},
+        {"上手", {"じょーず"}},
+        {"下手", {"へた"}},
+        {"乳母", {"うば"}},
+        {"二十", {"はたち", "はつ"}},
+        {"二十歳", {"はたち"}},
+        {"五月雨", {"さみだれ"}},
+        {"今日", {"きょー"}},
+        {"今朝", {"けさ"}},
+        {"仮名", {"かな"}},
+        {"仲人", {"なこーど"}},
+        {"伝馬", {"てんま"}},
+        {"伯母", {"おば"}},
+        {"伯父", {"おじ"}},
+        {"八百長", {"やおちょー"}},
+        {"凸凹", {"でこぼこ"}},
+        {"十重二十重", {"とえはたえ"}},
+        {"博士", {"はかせ"}},
+        {"友達", {"ともだち"}},
+        {"叔母", {"おば"}},
+        {"叔父", {"おじ"}},
+        {"名残", {"なごり"}},
+        {"吹雪", {"ふぶき"}},
+        {"固唾", {"かたず"}},
+        {"土産", {"みやげ"}},
+        {"大人", {"おとな"}},
+        {"大和", {"やまと"}},
+        {"太刀", {"たち"}},
+        {"寄席", {"よせ"}},
+        {"小豆", {"あずき"}},
+        {"尻尾", {"しっぽ"}},
+        {"居士", {"こじ"}},
+        {"山車", {"だし"}},
+        {"川原", {"かわら"}},
+        {"師走", {"しわす"}},
+        {"弥生", {"やよい"}},
+        {"息吹", {"いぶき"}},
+        {"意気地", {"いくじ"}},
+        {"手伝", {"てつだい", "てつだ"}},
+        {"投網", {"とあみ"}},
+        {"数珠", {"じゅず"}},
+        {"日和", {"ひより"}},
+        {"早乙", {"さおと"}},
+        {"早苗", {"さなえ"}},
+        {"明日", {"あす"}},
+        {"昨日", {"きのー"}},
+        {"時雨", {"しぐれ"}},
+        {"景色", {"けしき"}},
+        {"最寄", {"もより", "もよ"}},
+        {"木綿", {"もめん"}},
+        {"梅雨", {"つゆ"}},
+        {"河原", {"かわら"}},
+        {"浴衣", {"ゆかた"}},
+        {"海原", {"うなばら"}},
+        {"海士", {"あま"}},
+        {"海女", {"あま"}},
+        {"為替", {"かわせ"}},
+        {"煙草", {"たばこ"}},
+        {"猛者", {"もさ"}},
+        {"田舎", {"いなか"}},
+        {"相撲", {"すもー", "ずもー"}},
+        {"砂利", {"じゃり"}},
+        {"硫黄", {"いおー"}},
+        {"祝詞", {"のりと"}},
+        {"神楽", {"かぐら"}},
+        {"神酒", {"みき"}},
+        {"稚児", {"ちご"}},
+        {"竹刀", {"しない"}},
+        {"笑顔", {"えがお"}},
+        {"紅葉", {"もみじ"}},
+        {"老舗", {"しにせ"}},
+        {"芝生", {"しばふ"}},
+        {"若人", {"わこーど"}},
+        {"草履", {"ぞーり"}},
+        {"行方", {"ゆくえ"}},
+        {"読経", {"どきょー"}},
+        {"足袋", {"たび"}},
+        {"野良", {"のら"}},
+        {"鍛冶", {"かじ"}},
+        {"雑魚", {"ざこ"}},
+        {"雪崩", {"なだれ"}},
+        {"風邪", {"かぜ"}},
+    };
+    for (const Rule& rule : rules) {
+      keyset.push_back(rule.surface.data(), rule.surface.size());
+    }
+    surfaces_.build(keyset);
+    prons_.resize(keyset.num_keys());
+    for (std::size_t i = 0; i < keyset.num_keys(); ++i) {
+      prons_[keyset[i].id()] = std::move(rules[i].prons);
+    }
+  }
+
+  void CommonPrefixSearch(
+      absl::string_view prefix,
+      absl::FunctionRef<void(absl::string_view surface,
+                             absl::Span<const absl::string_view> prons)>
+          fn) const {
+    marisa::Agent agent;
+    agent.set_query(prefix.data(), prefix.size());
+    while (surfaces_.common_prefix_search(agent)) {
+      fn(prefix.substr(0, agent.key().length()), prons_[agent.key().id()]);
+    }
+  }
+
+ private:
+  marisa::Trie surfaces_;
+  std::vector<std::vector<absl::string_view>> prons_;
+};
+}  // namespace
+
+void RewriteAlignmentWithExceptions(
+    japanese_pron_aligner::PronAlignment* alignments,
+    std::vector<bool>* keep_as_is) {
+  if (alignments->empty()) return;
+
+  if (keep_as_is != nullptr) {
+    keep_as_is->resize(alignments->size(), false);
+    std::fill(keep_as_is->begin(), keep_as_is->end(), false);
+  }
+
+  const auto get_end_index = [&alignments](int begin_index,
+                                           absl::string_view surface) {
+    for (int i = begin_index; i < alignments->size(); ++i) {
+      const std::size_t size = (*alignments)[i].first.data() +
+                               (*alignments)[i].first.size() -
+                               (*alignments)[begin_index].first.data();
+      if (surface.size() == size) return i;
+      if (surface.size() < size) return -1;
+    }
+    return -1;
+  };
+
+  const auto get_surface_slice = [&alignments](int begin_index, int end_index) {
+    return absl::string_view((*alignments)[begin_index].first.data(),
+                             (*alignments)[end_index].first.data() +
+                                 (*alignments)[end_index].first.size() -
+                                 (*alignments)[begin_index].first.data());
+  };
+
+  const auto get_pron_slice = [&alignments](int begin_index, int end_index) {
+    return absl::string_view((*alignments)[begin_index].second.data(),
+                             (*alignments)[end_index].second.data() +
+                                 (*alignments)[end_index].second.size() -
+                                 (*alignments)[begin_index].second.data());
+  };
+
+  static const auto* kRuleTrie = new RuleTrie;
+
+  const char* end =
+      alignments->back().first.data() + alignments->back().first.size();
+
+  for (int begin_index = 0; begin_index < alignments->size();) {
+    absl::string_view prefix((*alignments)[begin_index].first.data(),
+                             end - (*alignments)[begin_index].first.data());
+    int best_end_index = -1;
+    absl::string_view best_pron;
+    kRuleTrie->CommonPrefixSearch(
+        prefix, [begin_index, &get_end_index, &get_pron_slice, &best_pron,
+                 &best_end_index](absl::string_view surface,
+                                  absl::Span<const absl::string_view> prons) {
+          const int end_index = get_end_index(begin_index, surface);
+          if (end_index == -1) return;
+          absl::string_view pron = get_pron_slice(begin_index, end_index);
+          for (absl::string_view rule_pron : prons) {
+            if (FuzzyPronMatch(pron, rule_pron) && end_index > best_end_index) {
+              best_end_index = end_index;
+              best_pron = rule_pron;
+              break;
+            }
+          }
+        });
+
+    if (best_pron.empty()) {
+      ++begin_index;
+    } else {
+      (*alignments)[begin_index].first =
+          get_surface_slice(begin_index, best_end_index);
+      (*alignments)[begin_index].second = best_pron;
+      if (keep_as_is != nullptr) (*keep_as_is)[begin_index] = true;
+      for (int i = begin_index + 1; i <= best_end_index; ++i) {
+        if (keep_as_is != nullptr) (*keep_as_is)[i] = true;
+        (*alignments)[i].first = absl::string_view(
+            get_surface_slice(best_end_index, best_end_index).data(), 0);
+        (*alignments)[i].second = absl::string_view(
+            get_pron_slice(best_end_index, best_end_index).data(), 0);
+      }
+      begin_index = best_end_index + 1;
+    }
+  }
+}
+}  // namespace mecari::japanese_pron_converter

@@ -1,0 +1,33 @@
+# $ and £ are used as symbols for many different currencies.
+# It is common to disambiguate them using the country code before
+# or after the symbol, e.g. "AU$".
+#
+# This table maps such symbols to ISO codes.
+# Note that we only map the  $-suffix form (e.g. AU$) here.
+# The allowed $-prefix forms (e.g. $AU) are listed in:
+# currencies_with_dollar_affix.txt
+a$	aud
+au$	aud
+b$	bnd
+bds$	bbd
+bz$	bzd
+ca$	cad
+cuc$	cuc
+ec$	xcd
+e£	egp
+g$	gyd
+hk$	hkd
+j$	jmd
+ja$	jmd
+mop$	mop
+nt$	twd
+nz$	nzd
+r$	brl
+rd$	dop
+s$	sgd
+si$	sbd
+s£	syp
+t$	top
+us$	usd
+£e	egp
+£l	lbp

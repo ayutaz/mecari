@@ -1,0 +1,12 @@
+# Test alignment of simple pairs
+world	わーるど
+word	わーど
+t	てぃー
+j	じぇー
+α	あるふぁ
+--
+world	わーるど	[wo|wa-][rld|rudo]
+word	わーど	[wo|wa-][rd|do]
+t	てぃー	[t|thi-]
+j	じぇー	[j|je-]
+α	あるふぁ	

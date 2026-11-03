@@ -1,0 +1,12 @@
+# Minimal counter suffix entries for unit and integration tests.
+surface:分	pron:ふん	category:フ混合
+surface:本	pron:ほん	category:ホ混合
+surface:匹	pron:ひき	category:ヒ混合
+surface:人	pron:にん
+surface:個	pron:こ
+surface:回	pron:かい
+surface:日	pron:にち
+surface:円	pron:えん
+surface:歳	pron:さい
+surface:階	pron:かい	category:KAI_FLOOR
+surface:F	pron:かい	category:KAI_FLOOR

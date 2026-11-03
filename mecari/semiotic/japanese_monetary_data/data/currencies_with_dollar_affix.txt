@@ -1,0 +1,23 @@
+# The dollar sign ($) can go on either side of these currency abbreviations:
+a
+au
+b
+bds
+bz
+ca
+cuc
+ec
+fj
+g
+hk
+j
+ja
+mop
+nt
+nz
+r
+rd
+s
+si
+t
+us

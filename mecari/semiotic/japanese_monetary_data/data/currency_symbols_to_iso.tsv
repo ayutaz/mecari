@@ -1,0 +1,44 @@
+# Mapping of currency symbols to their ISO4217 codes.
+# Note that $, £, and ¥ by themselves are ambiguous.
+# They can be disambiguated with country code affixes listed in:
+# currency_symbols_with_abbreviated_country_to_iso.tsv
+$	usd
+aƒ	awg
+fj$	fjd
+kč	czk
+naƒ	ang
+rs	inr
+rs.	inr
+s/.	pen
+tk	bdt
+tk.	bdt
+zl	pln
+zł	pln
+£	gbp
+¥	jpy
+ƒ	nlg
+руб	rub
+₽	rub
+৳	bdt
+฿	thb
+៛	khr
+₡	crc
+₣	frf
+₤	itl
+₦	ngn
+₧	esp
+₨	mur
+₩	krw
+₪	ils
+₫	vnd
+€	eur
+₭	lak
+₮	mnt
+₯	grd
+₱	cup
+₲	pyg
+₴	uah
+₵	ghs
+₹	inr
+ℳ	dem
+﷼	irr

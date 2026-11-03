@@ -1,0 +1,465 @@
+# proto-file: mecari/counter_suffix/suffix_word_verbalizer_rules.proto
+# proto-message: SuffixWordVerbalizerRules
+# proto-import: mecari/counter_suffix/suffix_word_verbalizer_rules_matchers.proto
+
+# Rules for handling number and counter suffix euphonic changes (sandhi).
+# See https://en.wikipedia.org/wiki/Japanese_counter_word.
+
+## General category rules. These are matched last.
+
+# TODO: Where do the definitions for these categories come from?
+
+# DEFAULT_1:
+# Suffix pron starts with any of:
+# あいうえおがぎぐげござずぜぞだぢばびぶべぼづでどまみむめもらりるれろ
+# Do nothing with DEFAULT_1.
+
+# DEFAULT_2:
+# Suffix pron starts with じ[ゃゅょ]
+# Example: 条
+general_category_rule {
+  category: DEFAULT_2
+  # Both "なな" and "しち" are acceptable. Let the model decide.
+  num_pron { val: NANA replace: "しち" }
+}
+
+# Suffix pron starts with:
+# なにぬねの
+# Example: 人 (にん)
+general_category_rule {
+  category: DEFAULT_3
+  num_pron { val: YON replace: "よ" decimal_fraction_digits_count_lt: 2 }
+}
+
+# Suffix pron starts with じ:
+# Example: 時 (じ)
+general_category_rule {
+  category: DEFAULT_4
+  num_pron { val: ZERO replace: "れー" }
+  num_pron { val: YON replace: "よ" }
+  num_pron { val: NANA replace: "しち" }
+  num_pron { val: KYUU replace: "く" }
+}
+
+# TODO: The rules for DEFAULT_5 and DEFAULT_6 are the same.
+# Why 2 categories?
+
+# Suffix starts with a latin letter followed by katakana
+# and the suffix pron starts with any of:
+# かきくけこ
+# Examples:  外来, か行, からっと
+general_category_rule {
+  category: DEFAULT_5
+  num_pron { val: JYUU sokuon: true }
+}
+
+# Suffix starts with a latin letter, katakana, or %,
+# and the suffix pron starts with any of:
+# ばびぶべぼ ぱぴぷぺぽ
+# Example: 外来 ぱ・ば行 ぺーじ べーす
+general_category_rule {
+  category: DEFAULT_6
+  num_pron { val: JYUU sokuon: true }
+}
+
+# Suffix pron starts with any of:
+# かきくけこ
+# Example: か行 回
+general_category_rule {
+  category: DEFAULT_7
+  num_pron { val: ICHI sokuon: true }
+  num_pron { val: ROKU sokuon: true }
+  num_pron { val: JYUU sokuon: true }
+  num_pron { val: HYAKU sokuon: true }
+}
+
+# Suffix pron starts with any of:
+# さしすせそ たちつてと
+# Example: さ/た行 体, 歳
+general_category_rule {
+  category: DEFAULT_8
+  num_pron { val: ICHI sokuon: true decimal_fraction_digits_count_lt: 2 }
+  num_pron { val: HACHI sokuon: true decimal_fraction_digits_count_lt: 2 }
+  num_pron { val: JYUU sokuon: true }
+}
+
+# Suffix pron starts with any of:
+# はひふへほ
+general_category_rule {
+  category: DEFAULT_9
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: VOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: HACHI sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: VOICE }
+  num_pron { val: MAN suf: VOICE }
+  num_pron { val: NANN suf: VOICE }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+# Suffix is 羽 with pron わ.
+general_category_rule {
+  category: DEFAULT_10
+  num_pron { val: SEN suf: VOICE }
+  num_pron { val: MAN suf: VOICE }
+  num_pron { val: NANN suf: VOICE }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+# Suffix starts with キロ and its pron starts with きろ
+general_category_rule {
+  category: KILO
+  num_pron { val: ROKU sokuon: true }
+  num_pron { val: JYUU sokuon: true }
+  num_pron { val: HYAKU sokuon: true }
+}
+
+# 階 かい
+general_category_rule {
+  category: KAI_FLOOR
+  num_pron { val: ICHI sokuon: true }
+  num_pron { val: SAN suf: VOICE }
+  num_pron { val: ROKU sokuon: true }
+  num_pron { val: JYUU sokuon: true }
+  num_pron { val: HYAKU sokuon: true }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+## UniDic Category Rules
+# See UniDic manual, Table 10
+
+# Examples: 泊, 分間, 分, 編
+unidic_category_rule {
+  category: "ハ半濁"
+  category: "ヒ半濁"
+  category: "フ半濁"
+  category: "フ混合"
+  category: "ヘ半濁"
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: DEVOICE }
+  num_pron { val: YON suf: DEVOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: HACHI sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: DEVOICE }
+  num_pron { val: NANI replace: "なん" suf: DEVOICE }
+}
+
+# Example: 杯
+unidic_category_rule {
+  category: "ハ混合"
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: VOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: HACHI sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: DEVOICE }
+  num_pron { val: MAN suf: VOICE }
+}
+
+# Examples: 匹, 票
+# NOTE: Rules are identical to default_9.
+unidic_category_rule {
+  category: "ヒ混合"
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: VOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: HACHI sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: VOICE }
+  num_pron { val: MAN suf: VOICE }
+  num_pron { val: NANN suf: VOICE }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+# Example: 返
+unidic_category_rule {
+  category: "ヘ混合"
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: DEVOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: HACHI sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: VOICE }
+  num_pron { val: MAN suf: VOICE }
+  num_pron { val: NANN suf: VOICE }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+# Example: 歩
+unidic_category_rule {
+  category: "ホ半濁"
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: DEVOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: DEVOICE }
+  num_pron { val: MAN suf: DEVOICE }
+  num_pron { val: NANI replace: "なん" suf: DEVOICE }
+}
+
+# Example: "本"
+unidic_category_rule {
+  category: "ホ混合"
+  num_pron { val: ICHI sokuon: true suf: DEVOICE }
+  num_pron { val: SAN suf: VOICE }
+  num_pron { val: ROKU sokuon: true suf: DEVOICE }
+  num_pron { val: HACHI sokuon: true suf: DEVOICE }
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: VOICE }
+  num_pron { val: MAN suf: VOICE }
+  num_pron { val: NANN suf: VOICE }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+# Example: 羽
+# TODO: Example is same as default_10 but with different rules.
+# Please check.
+unidic_category_rule {
+  category: "ワ混合"
+  num_pron { val: JYUU sokuon: true suf: DEVOICE }
+  num_pron { val: HYAKU sokuon: true suf: DEVOICE }
+  num_pron { val: SEN suf: VOICE }
+  num_pron { val: MAN suf: VOICE }
+  num_pron { val: NANN suf: VOICE }
+  num_pron { val: NANI replace: "なん" suf: VOICE }
+}
+
+# £ and lb
+# This is not a Unidic category but a custom one.
+unidic_category_rule {
+  category: "POUND"
+  num_pron { val: JYUU sokuon: true }
+  num_pron { val: NANI replace: "なん" }
+}
+
+# Score, e.g. 8対1
+# It is the same as DEFAULT_8 but without sokuon on 8 (はちたい not はったい).
+unidic_category_rule {
+  category: "対"
+  num_pron { val: ICHI sokuon: true decimal_fraction_digits_count_lt: 2 }
+  num_pron { val: JYUU sokuon: true }
+}
+
+## Exception rules. These are always matched first.
+
+exception_rule {
+  suf: "円"
+  last_digit { eq: 4 pron { num: "よ" } }
+}
+
+exception_rule {
+  suf: "人"
+  code_point_before_ne: "第"
+  num { eq: 1 pron { num: "ひと" suf: "り" } }
+  num { eq: 2 pron { num: "ふた" suf: "り" } }
+}
+
+exception_rule {
+  suf: "日"
+  code_point_before_ne: "第"
+  num { eq: 2 pron { num: "ふつ" suf: "か" } }
+  num { eq: 3 pron { num: "みっ" suf: "か" } }
+  num { eq: 4 pron { num: "よっ" suf: "か" } }
+  num { eq: 5 pron { num: "いつ" suf: "か" } }
+  num { eq: 6 pron { num: "むい" suf: "か" } }
+  num { eq: 7 pron { num: "なの" suf: "か" } }
+  num { eq: 8 pron { num: "よー" suf: "か" } }
+  num { eq: 9 pron { num: "ここの" suf: "か" } }
+  num { eq: 10 pron { num: "とー" suf: "か" } }
+  num { eq: 14 pron { num: "よっ" suf: "か" } }
+  num { eq: 17 pron { num: "しち" suf: "にち" } }
+  num { eq: 24 pron { num: "よっ" suf: "か" } }
+  num { eq: 27 pron { num: "しち" suf: "にち" } }
+  last_digit { eq: 9 pron { num: "く" } }
+  otherwise { pron { suf: "にち" } }
+}
+
+exception_rule {
+  suf: "日間"
+  num { eq: 1 pron { num: "いち" suf: "にちかん" } }
+  num { eq: 2 pron { num: "ふつ" suf: "かかん" } }
+  num { eq: 3 pron { num: "みっ" suf: "かかん" } }
+  num { eq: 4 pron { num: "よっ" suf: "かかん" } }
+  num { eq: 5 pron { num: "いつ" suf: "かかん" } }
+  num { eq: 6 pron { num: "むい" suf: "かかん" } }
+  num { eq: 7 pron { num: "なの" suf: "かかん" } }
+  num { eq: 8 pron { num: "よー" suf: "かかん" } }
+  num { eq: 9 pron { num: "ここの" suf: "かかん" } }
+  num { eq: 10 pron { num: "とー" suf: "かかん" } }
+
+  # Fixes this wrong suffix: 21日間 -> にじゅういち かかん
+  otherwise { pron { suf: "にちかん" } }
+}
+
+exception_rule {
+  suf: "月"
+  num { eq: 4 pron { num: "し" suf: "がつ" } }
+  num { eq: 7 pron { num: "しち" suf: "がつ" } }
+  num { eq: 9 pron { num: "く" suf: "がつ" } }
+}
+
+exception_rule {
+  suf: "つ"
+  num { eq: 1 pron { num: "ひと" } }
+  num { eq: 2 pron { num: "ふた" } }
+  num { eq: 3 pron { num: "みっ" } }
+  num { eq: 4 pron { num: "よっ" } }
+  num { eq: 5 pron { num: "いつ" } }
+  num { eq: 6 pron { num: "むっ" } }
+  num { eq: 7 pron { num: "なな" } }
+  num { eq: 8 pron { num: "やっ" } }
+  num { eq: 9 pron { num: "ここの" } }
+}
+
+exception_rule {
+  suf: "つまみ"
+  num { eq: 1 pron { num: "ひと" } }
+  num { eq: 2 pron { num: "ふた" } }
+}
+
+# Prevent changing pronunciation of suffix.
+# '振り' is analyzed as 'フ混合' in unidic. The pronunciation of
+# counter suffix should not be changed with フ混合 rule.
+exception_rule {
+  suf: "振り"
+  otherwise { pron { suf: "ふり" } }
+}
+
+exception_rule {
+  suf: "季"
+  num_text { eq: "四" pron { num: "し" } }
+}
+
+exception_rule {
+  suf: "方"
+  num_text { eq: "一" pron { num: "いっ" suf: "ぽー" } }
+}
+
+exception_rule {
+  suf: "シンガポールドル"
+  suf: "スイスフラン"
+  last_digit { eq: 1 pron { num: "いち" } }
+}
+
+exception_rule {
+  suf: "パック"
+  suf: "串"
+  suf: "切"
+  suf: "切れ"
+  suf: "匙"
+  suf: "口"
+  suf: "坪"
+  suf: "塊"
+  suf: "壺"
+  suf: "山"
+  suf: "差し"
+  suf: "巻"
+  suf: "房"
+  suf: "振"
+  suf: "掛け"
+  suf: "握り"
+  suf: "束"
+  suf: "枝"
+  suf: "株"
+  suf: "桁"
+  suf: "桶"
+  suf_with_pron {
+    suf: "棟"
+    pron: "むね"
+  }
+  suf: "棹"
+  suf: "椀"
+  suf: "樽"
+  suf: "疋"
+  suf: "皿"
+  suf: "窯"
+  suf: "竿"
+  suf: "筋"
+  suf: "箱"
+  suf: "籠"
+  suf: "粒"
+  suf: "缶"
+  suf: "袋"
+  suf: "釜"
+  suf: "針"
+  suf: "鉢"
+  suf: "雫"
+  code_point_before_ne: "第"
+  num { eq: 1 pron { num: "ひと" } }
+  num { eq: 2 pron { num: "ふた" } }
+  num { eq: 8 pron { num: "はち" } }
+}
+
+exception_rule {
+  suf: "瓶"
+  code_point_before_ne: "第"
+  num { eq: 1 pron { num: "ひと" } }
+  num { eq: 2 pron { num: "ふた" } }
+  num { eq: 8 pron { num: "はち" } }
+}
+
+exception_rule {
+  suf: "晩"
+  code_point_before_ne: "第"
+  num { eq: 1 pron { num: "ひと" } }
+  num { eq: 2 pron { num: "ふた" } }
+  num { eq: 4 pron { num: "よ" } }
+  num { eq: 8 pron { num: "はち" } }
+}
+
+exception_rule {
+  suf: "部屋"
+  code_point_before_ne: "第"
+  num { eq: 1 pron { num: "ひと" } }
+  num { eq: 2 pron { num: "ふた" } }
+  num { eq: 3 pron { num: "み" } }
+  num { eq: 4 pron { num: "よ" } }
+  num { eq: 8 pron { num: "はち" } }
+  num { eq: 10 pron { num: "じっ" } }
+}
+
+exception_rule {
+  suf: "羽"
+  num { eq: 3 pron { suf: "ば" } }
+  num { eq: 6 pron { num: "ろっ" suf: "ぱ" } }
+  num { eq: 10 pron { num: "じっ" suf: "ぱ" } }
+}
+
+exception_rule {
+  suf: "分"
+  num {
+    eq: 0
+    eq: 1
+    eq: 2
+    eq: 3
+    eq: 4
+    eq: 5
+    eq: 6
+    eq: 7
+    eq: 8
+    eq: 9
+    code_point_before: "割"
+    pron { suf: "ぶ" }
+  }
+}
+
+# Do not modify 四男 (よん なん), which would otherwise match DEFAULT_3
+exception_rule {
+  suf: "男"
+  num { eq: 4 pron { preserve: true } }
+}
+
+# Do not modify 1組 (いち くみ), which would otherwise match DEFAULT_7
+exception_rule {
+  suf: "組"
+  last_digit { eq: 1 pron { preserve: true } }
+}

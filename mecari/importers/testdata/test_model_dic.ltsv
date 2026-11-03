@@ -1,0 +1,19 @@
+surface:。	pron:sil-m
+surface:、	pron:sil-m
+surface:、	pron:∅
+surface:?	pron:sil-m
+surface:?	pron:sil-s
+
+surface:-	pron:∅
+surface:-	pron:sil-s
+
+surface:トガ	pron:とが_1	summary:PartialToFullTest_RespectsAccentBoundaryConstraint
+surface:テムル	pron:てむる_1
+surface:トガテムル	pron:とがてむる
+
+surface:分	pron:ふん	summary:PartialToFullTest_MatchesSemioticSandhi
+
+surface:分	pron:ぶ	summary:RemovesNumberMinuteBuExamples
+surface:橋	pron:ばし
+
+surface:委員会	pron:いいんかい	summary:ResegmentCorpusTest_AdjustsAccentOnInvalidMora_DoesNotShiftNonElongated

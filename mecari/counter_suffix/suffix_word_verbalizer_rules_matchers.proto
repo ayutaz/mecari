@@ -1,0 +1,123 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+edition = "2024";
+
+package mecari.counter_suffix.fbsproto;
+
+import option "google/protobuf/cpp_features.proto";
+
+option features.default_symbol_visibility = STRICT;
+option features.enforce_naming_style = STYLE_LEGACY;
+option features.(pb.cpp).enum_name_uses_string_view = false;
+option features.field_presence = IMPLICIT;
+
+// A FlatBuffer definition is generated from this proto.
+
+// === ExceptionRule matchers
+
+message PronReplacements {
+  string num = 1;
+  string suf = 2;
+
+  // If true, do not modify the prons and abort matching.
+  bool preserve = 3;
+}
+
+// Matches full numeric values.
+// Only supports values between 0 and 10 (inclusive), 14, 17, 24, and 27.
+export message NumberMatcher {
+  string code_point_before = 1;
+  repeated int32 eq = 2;
+  PronReplacements pron = 3;
+}
+
+// Matches the numeric value of the last digit.
+// Runs after `NumberMatcher`.
+export message LastDigitMatcher {
+  repeated int32 eq = 1;
+  PronReplacements pron = 2;
+}
+
+// Matches the text of the number.
+// Runs last (just before the DefaultMatcher).
+export message NumTextMatcher {
+  repeated string eq = 1;
+  PronReplacements pron = 2;
+}
+
+// Default replacements if no other rule matched:
+export message DefaultMatcher {
+  PronReplacements pron = 1;
+}
+
+export message NumPronSuffixMatcher {
+  // === GeneralCategory and Unidic matchers
+  enum NumPronSuffix {
+    INVALID = 0;
+    ICHI = 1;     // いち
+    SAN = 3;      // さん
+    YON = 4;      // よん
+    ROKU = 6;     // ろく
+    NANA = 7;     // なな
+    HACHI = 8;    // はち
+    KYUU = 9;     // きゅー, きゅう
+    JYUU = 10;    // じゅー, じゅう
+    HYAKU = 100;  // ひゃく, びゃく, ぴゃく
+    SEN = 101;    // せん
+    MAN = 102;    // まん
+    ZERO = 90;    // ぜろ
+    NANI = 91;    // なに (何)
+    NANN = 92;    // なん
+  }
+
+  enum CounterSuffixModificationType {
+    NIL = 0;
+    VOICE = 1;    // Change the first mora to voiced, e.g. はん -> ばん
+    DEVOICE = 2;  // Change the first mora to semi-voiced, e.g. はん -> ぱん
+  }
+
+  NumPronSuffix val = 1;
+
+  // How to modify the number pron.
+  // Logically a oneof but flatbuffers do not support primitive oneofs.
+  bool sokuon = 2;  // Apply sokuon, e.g. はち -> はっ
+  string replace = 3;
+
+  // How to modify the suffix.
+  // Logically a oneof but flatbuffers do not support primitive oneofs.
+  CounterSuffixModificationType suf = 4;
+  string suf_replace = 5;
+
+  // Only apply sandhi to decimals if they have fewer than this many fraction
+  // digits (if not 0).
+  uint32 decimal_fraction_digits_count_lt = 6;
+}
+
+// General cagegories.
+export enum GeneralCategory {
+  NONE = 0;
+  DEFAULT_1 = 1;
+  DEFAULT_2 = 2;
+  DEFAULT_3 = 3;
+  DEFAULT_4 = 4;
+  DEFAULT_5 = 5;
+  DEFAULT_6 = 6;
+  DEFAULT_7 = 7;
+  DEFAULT_8 = 8;
+  DEFAULT_9 = 9;
+  DEFAULT_10 = 10;
+  KILO = 11;
+  KAI_FLOOR = 12;
+}

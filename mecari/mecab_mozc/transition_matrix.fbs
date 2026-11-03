@@ -1,0 +1,29 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+namespace mecari;
+
+table TransitionMatrixData {
+  // Matrix size.
+  left_size:uint32;
+  right_size:uint32;
+
+  // Blob of matrix data, storing transition scores in int16.
+  matrix:[int16];
+
+  // Context ID and cost for UNK_NODE.
+  unk_score:float;
+  unk_lid:uint32;
+  unk_rid:uint32;
+}

@@ -1,0 +1,56 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+edition = "2024";
+
+package mecari;
+
+import "mecari/corpus.proto";
+
+import option "google/protobuf/cpp_features.proto";
+
+option features.default_symbol_visibility = STRICT;
+option features.utf8_validation = NONE;
+
+// Stats collected during Hamlex TTS Lexicon compilation.
+message CompileJapaneseLexiconStats {
+  // Total number of unique spellings.
+  int32 spellings = 1;
+
+  // The number of entry lists that were deduplicated: replaced with references
+  // to entry lists of another spelling.
+  int32 duplicate_entry_lists = 2;
+
+  // The number of completely empty entry lists.
+  // This means an entry list contains a single empty entry.
+  int32 empty_entry_lists = 3;
+
+  // Total number of entries. This counts identical entries belonging to
+  // separate spellings separately.
+  int32 entries = 4;
+
+  // Total number of unique pronunciation lists.
+  // There is one list per spelling.
+  int32 unique_pronunciation_lists = 5;
+
+  message TagStats {
+    mecari.Token.DictionaryTag tag = 1
+        [features.(pb.cpp).legacy_closed_enum = true];
+
+    int32 count = 2;
+  }
+
+  repeated TagStats entries_per_tag = 6;
+  string data_size_debug_string = 7;
+}

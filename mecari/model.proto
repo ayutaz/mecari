@@ -1,0 +1,51 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+edition = "2024";
+
+package mecari;
+
+import "google/protobuf/any.proto";
+import "subako_nlp/structured_perceptron/evaluation.proto";
+
+option features.default_symbol_visibility = STRICT;
+option features.field_presence = IMPLICIT;
+
+// Specification for training.
+message TrainerSpec {
+  // General parameters
+  repeated string training_data = 1;
+  repeated string dictionary_data = 2;
+  repeated string test_data = 3;
+
+  // Language-specific trainer configuration.
+  // For Japanese, this is mecari.JapaneseTrainerSpec.
+  google.protobuf.Any language_spec = 4;
+
+  // Output model file prefix
+  string model_prefix = 5;
+}
+
+message ModelMetadata {
+  // Arbitrary information to record the training environment, including CL.
+  string build_client_info = 1;
+  TrainerSpec trainer_spec = 2;
+
+  // Arbitrary metrics (key-value) pairs.
+  // Usually stores the evaluation scores.
+  subako_nlp.evaluation.Metrics metrics = 3;
+
+  // Language-specific metadata.
+  google.protobuf.Any language_metadata = 4;
+}

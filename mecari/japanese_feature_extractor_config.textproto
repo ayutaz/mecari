@@ -1,0 +1,27 @@
+# proto-file: mecari/japanese_feature_extractor_config.proto
+# proto-message: JapaneseFeatureExtractorConfig
+version: 3
+left_context_width: 2
+salient_dash_tokens: [
+  # Locality
+  "〒",  # Post code
+  "郵便番号",  # Post code
+  "県",  # Prefecture
+  "市",  # City (shi)
+  "町",  # City (chō, machi)
+  "村",  # Village (mura, son)
+  "丁目",  # City district (chōme)
+  "郡",  # District (gun)
+  "区",  # Ward
+  "番地",  # Lot number (banchi)
+  # Phone
+  "電話",
+  "ファクス",
+  "SMS",
+  # Identifiers
+  "ISBN",
+  "コード",  # Code
+  "番号",  # Number
+  "登録番号",  # Registration number
+  "口座番号"  # Account number
+]

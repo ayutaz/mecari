@@ -1,0 +1,79 @@
+// Copyright 2026 Google LLC.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+namespace mecari.foreign_to_kana;
+
+// Represents a contiguous slice of length_groups sharing the exact same first
+// byte. Maps a first byte (0x00 to 0xFF) directly to its slice of length
+// groups.
+struct FirstByteGroupFb {
+  lg_offset:uint16;
+  lg_count:uint16;
+}
+
+// Represents a contiguous slice of keys sharing the exact same length and first
+// byte. Grouping keys by length (sorted in descending order) allows
+// `LongestPrefixMatch` search only the narrow subset of keys matching the
+// target prefix length, avoiding full-table searches or length bitmasks.
+struct LengthGroupFb {
+  length:uint32;
+  offset:uint32;
+  count:uint32;
+}
+
+// Inline string container optimized for 64-bit integer binary searching on
+// little-endian machines (x86_64/ARM64). By placing `length` first and storing
+// character bytes in reverse order in `data` (e.g., b6, b5, ..., b0), loading
+// this
+// 8-byte struct directly into a uint64_t register naturally places `b0` in the
+// most significant byte (MSB, bits 56..63). This allows 1-cycle integer
+// comparisons
+// (`cmp r1, r2`) during binary search with zero byteswap instructions on
+// little-endian hosts.
+struct KeyShortStringFb {
+  length:ubyte;
+  data:[ubyte:7];
+}
+
+// Inline string container optimized for zero-copy `string_view` construction.
+// By storing character bytes in forward order (b0, b1, ..., b6) followed by
+// `length`, `GetStringView` can directly reference `data` as a contiguous
+// char array.
+struct ValueShortStringFb {
+  data:[ubyte:7];
+  length:ubyte;
+}
+
+// A string-to-string map data structure for small strings (up to 7 bytes) that
+// supports a fast `LongestPrefixMatch` operation.
+table ShortStringPrefixMapDataFb {
+  // Sorted by first byte, then by length (descending), then lexicographically
+  // by key (ascending).
+  keys:[KeyShortStringFb];
+
+  // Sorted in the same order as `keys`.
+  values:[ValueShortStringFb];
+
+  // Sorted by first byte, then by length (descending).
+  length_groups:[LengthGroupFb];
+
+  // A 256-entry LUT mapping each first byte to its corresponding slice of
+  // length groups.
+  first_byte_groups:[FirstByteGroupFb];
+
+  // The maximum length of any key in the map.
+  max_key_length:uint32;
+}
+
+root_type ShortStringPrefixMapDataFb;

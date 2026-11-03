@@ -1,0 +1,16 @@
+surface:、	pron:sil-m	eos:true
+surface:?	pron:sil-m	eos:true
+
+surface:?	pron:sil-s
+surface:?	pron:sil-s
+
+surface:、	pron:∅
+surface:、	pron:∅
+
+surface:トガテムル	pron:^と!がてむる	eos:true	summary:PartialToFullTest_RespectsAccentBoundaryConstraint
+
+surface:-	pron:∅
+surface:-	pron:sil-s
+
+surface:5分	pron:ごふん	token_type:COMPOUND	eos:true	summary:PartialToFullTest_MatchesSemioticSandhi
+surface:壱分橋	pron:^いちぶ!ばし	token_type:COMPOUND	eos:true	summary:RemovesNumberMinuteBuExamples
