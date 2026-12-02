@@ -487,7 +487,6 @@ absl::Status LoadUnidicDictionary(
 
     // In Japanese Braille, the う verb ending is not elongated.
     // For such verbs, replace the final ー from `precise_pron` with う.
-    std::string pron_for_tenji;
     if (pron_type == PronType::kTenji && pos == "動詞" &&
         absl::EndsWith(w[9], "-ウ音便") && absl::EndsWith(reading, "う") &&
         absl::EndsWith(pron, "ー")) {

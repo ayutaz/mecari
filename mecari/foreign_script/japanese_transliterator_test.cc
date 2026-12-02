@@ -58,7 +58,6 @@ absl::StatusOr<std::vector<std::string>> TransliterateWithoutData(
   Lattice lattice;
   CHECK_OK(lattice.SetText(input));
   Node* node = lattice.Insert(0, lattice.text().size());
-  std::string output;
   AnalyzerDiagnostics diagnostics;
   ABSL_RETURN_IF_ERROR(GetTransliteratorWithoutData().Transliterate(
       &lattice, node, &diagnostics));

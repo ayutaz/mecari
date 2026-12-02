@@ -95,7 +95,8 @@ absl::Status Run() {
   std::vector<TrainingPair> valid_pairs;
   valid_pairs.reserve(pairs.size());
   for (const auto& pair : pairs) {
-    ABSL_ASSIGN_OR_RETURN(std::string romaji, HiraganaToRomaji(pair.hiragana),
+    ABSL_ASSIGN_OR_RETURN([[maybe_unused]] std::string romaji,
+                          HiraganaToRomaji(pair.hiragana),
                           _ << "Failed to convert reading for " << pair.surface
                             << ": " << pair.hiragana);
     valid_pairs.push_back(pair);
