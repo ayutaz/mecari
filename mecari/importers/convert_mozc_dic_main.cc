@@ -188,7 +188,7 @@ absl::Status AssignLexicalAccentWithMecari(
       new absl::flat_hash_map<std::pair<absl::string_view, absl::string_view>,
                               int>{
           {{"紗里", "さり"}, 1},
-      };
+  };
   if (token.pron_parts_size() == 1) {
     const auto it =
         kExceptions->find({token.surface(), token.pron_parts(0).pron()});

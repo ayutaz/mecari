@@ -63,7 +63,7 @@ flatbuffers::DetachedBuffer BuildTestModelBuffer() {
           {"a", {{"a", 1.0f}}},   {"aa", {{"aa", 1.0f}}}, {"b", {{"bh", 1.0f}}},
           {"d", {{"do", 1.0f}}},  {"l", {{"ru", 1.0f}}},  {"o", {{"o", 1.0f}}},
           {"or", {{"o-", 1.0f}}}, {"r", {{"ru", 1.0f}}},  {"w", {{"wa", 1.0f}}},
-      };
+  };
 
   flatbuffers::FlatBufferBuilder vocab_fbb;
   auto g2p_vocab_offset_or = tools::BuildG2PVocabularyFb(vocab_fbb, vocab);

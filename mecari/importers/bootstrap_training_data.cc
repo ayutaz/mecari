@@ -165,13 +165,13 @@ absl::Status FixParenthesizedDayOfTheWeek(PronType pron_type,
           {"月", "げつよーび"}, {"火", "かよーび"},   {"水", "すいよーび"},
           {"木", "もくよーび"}, {"金", "きんよーび"}, {"土", "どよーび"},
           {"日", "にちよーび"},
-      };
+  };
   static const auto* const kDaysReadings =
       new absl::flat_hash_map<absl::string_view, absl::string_view>{
           {"月", "げつようび"}, {"火", "かようび"},   {"水", "すいようび"},
           {"木", "もくようび"}, {"金", "きんようび"}, {"土", "どようび"},
           {"日", "にちようび"},
-      };
+  };
   const auto surface = [sentence](int i) {
     return absl::string_view(sentence->tokens(i).surface());
   };

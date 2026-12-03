@@ -359,7 +359,7 @@ bool IsExplicitlyAllowed(absl::string_view surface, absl::string_view pron) {
           {"船隠", "ふなかくし"},
           {"船隠", "ふながくし"},
           {"阿木", "あき"},  // e.g. 阿木 燿子
-      };
+  };
   return kAllowed->contains({surface, pron});
 }
 
@@ -607,7 +607,7 @@ bool IsValidEntry(const Token& entry,
           {"駅前通", "えきまえどー"},  // causes bad tokenization of 駅前通り
           {"駅前通", "えきまえどお"},
           {"松屋町筋", "まっちゃまちすじ"},  // correct: まつやまちすじ
-      };
+  };
   if (kExcluded->contains({entry.surface(), concatenated_pron})) return false;
 
   return true;

@@ -70,7 +70,7 @@ std::optional<absl::string_view> GetOverride(absl::string_view surface) {
           {"0", "ぜろ"},
           {"〇", "ぜろ"},
           {"Forbes", "ふぉーぶす"},
-      };
+  };
   const auto it = kOverrides->find(surface);
   if (it == kOverrides->end()) return std::nullopt;
   return it->second;

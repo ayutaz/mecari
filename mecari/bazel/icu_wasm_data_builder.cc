@@ -88,7 +88,7 @@ bool ShouldKeepIcuEntry(absl::string_view full_name) {
           "langInfo.res",
           "likelySubtags.res",
           "timezoneTypes.res",
-      };
+  };
   return kKeepItems->contains(rel_name);
 }
 
