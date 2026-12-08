@@ -239,6 +239,104 @@ TEST_F(JapaneseLatticePopulatorTest,
             "ニッ にー 0 2\n");
 }
 
+TEST_F(JapaneseLatticePopulatorTest,
+       RemoveInvalidGeminateEdgesPreservesPassthroughNode) {
+  JapaneseDictionaryBuilder builder;
+  ABSL_ASSERT_OK(builder.Add("あっ", "あっ"));
+  ABSL_ASSERT_OK(builder.Add("-", "∅"));
+  ABSL_ASSERT_OK(builder.Add("あ", "あ"));
+  BuildDictionary(builder);
+
+  // Mid-sentence passthrough node ending in っ before a vowel-initial node.
+  {
+    Lattice lattice;
+    ABSL_ASSERT_OK(lattice.SetText("あっ-あ"));
+    auto populator = MakePopulator(&lattice);
+    ABSL_ASSERT_OK(populator.PopulateNodes());
+    for (auto& node : lattice.each_begin_node_in(0, 3)) {
+      if (node.end() <= 3) node.add_attribute(Node::INVALID_NODE);
+    }
+    Node* passthrough = lattice.Insert(Span::Build(0, 0, 3));
+    passthrough->add_attribute(Node::PASSTHROUGH_NODE | Node::PARTIAL_NODE |
+                               Node::LITERAL_NODE | Node::UNK_NODE);
+    passthrough->add_pron("あっ");
+
+    ABSL_ASSERT_OK(populator.PostProcess());
+    ASSERT_EQ(lattice.begin_nodes(3).size(), 1);
+    EXPECT_TRUE(lattice.has_edge(passthrough, lattice.begin_nodes(3)[0]));
+  }
+
+  // Sentence-final passthrough node ending in っ.
+  {
+    Lattice lattice;
+    ABSL_ASSERT_OK(lattice.SetText("あっ-"));
+    auto populator = MakePopulator(&lattice);
+    ABSL_ASSERT_OK(populator.PopulateNodes());
+    for (auto& node : lattice.each_begin_node_in(0, 3)) {
+      if (node.end() <= 3) node.add_attribute(Node::INVALID_NODE);
+    }
+    Node* passthrough = lattice.Insert(Span::Build(0, 0, 3));
+    passthrough->add_attribute(Node::PASSTHROUGH_NODE | Node::PARTIAL_NODE |
+                               Node::LITERAL_NODE | Node::UNK_NODE);
+    passthrough->add_pron("あっ");
+
+    ABSL_ASSERT_OK(populator.PostProcess());
+    bool found_passthrough = false;
+    for (const Node* node : lattice.end_nodes(3)) {
+      if (node == passthrough) found_passthrough = true;
+    }
+    EXPECT_TRUE(found_passthrough);
+  }
+}
+
+TEST_F(JapaneseLatticePopulatorTest,
+       RemoveInvalidGeminateEdgesIgnoresInvalidNodes) {
+  JapaneseDictionaryBuilder builder;
+  ABSL_ASSERT_OK(builder.Add("ニツ", "にっ"));
+  ABSL_ASSERT_OK(builder.Add("ニ", "に"));
+  ABSL_ASSERT_OK(builder.Add("池", "いけ"));
+  BuildDictionary(builder);
+
+  // When the only non-geminate alternative at a boundary is INVALID_NODE, do
+  // not sever the edge from the sole valid geminate node.
+  {
+    Lattice lattice;
+    ABSL_ASSERT_OK(lattice.SetText("ニツ池"));
+    auto populator = MakePopulator(&lattice);
+    ABSL_ASSERT_OK(populator.PopulateNodes());
+    for (Node* node : lattice.end_nodes(2)) {
+      if (node->concat_pron() != "にっ") {
+        node->add_attribute(Node::INVALID_NODE);
+      }
+    }
+    ABSL_ASSERT_OK(populator.PostProcess());
+    EXPECT_EQ(lattice.DebugString(),
+              "ニ に 0 1\n"
+              "ニツ にっ 0 2\n"
+              "ツ つ 1 2 UNK INVALID\n"
+              "池 いけ 2 3\n");
+  }
+
+  // Sentence-final: when the only non-geminate alternative is INVALID_NODE, do
+  // not delete the sole valid geminate node.
+  {
+    Lattice lattice;
+    ABSL_ASSERT_OK(lattice.SetText("ニツ"));
+    auto populator = MakePopulator(&lattice);
+    ABSL_ASSERT_OK(populator.PopulateNodes());
+    for (Node* node : lattice.end_nodes(2)) {
+      if (node->concat_pron() != "にっ") {
+        node->add_attribute(Node::INVALID_NODE);
+      }
+    }
+    ABSL_ASSERT_OK(populator.PostProcess());
+    EXPECT_EQ(lattice.DebugString(),
+              "ニ に 0 1\n"
+              "ニツ にっ 0 2\n"
+              "ツ つ 1 2 UNK INVALID\n");
+  }
+}
+
 TEST_F(JapaneseLatticePopulatorTest, CaseFoldedMatch) {
   JapaneseDictionaryBuilder builder;
   ABSL_ASSERT_OK(builder.Add("IT", "いっと"));

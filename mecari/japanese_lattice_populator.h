@@ -604,7 +604,8 @@ class JapaneseLatticePopulator {
   static bool IsRemovableGeminate(const NodeT* node) {
     return PronEndsWithGeminate(node) &&
            !node->has_attribute(NodeT::ANNOTATION_INSERTED) &&
-           !node->has_attribute(NodeT::ANNOTATION_MATCH);
+           !node->has_attribute(NodeT::ANNOTATION_MATCH) &&
+           !node->has_attribute(NodeT::PASSTHROUGH_NODE);
   }
 
   absl::Status RemoveInvalidGeminateEdges() {
@@ -621,11 +622,21 @@ class JapaneseLatticePopulator {
     if (!IsGeminate(text.code_point(len - 1))) {
       const auto& end_nodes = lattice_->end_nodes(len);
       std::vector<NodeT*> geminate_nodes;
+      std::size_t valid_end_nodes = 0;
+      std::size_t valid_geminate_nodes = 0;
       for (auto* node : end_nodes) {
-        if (IsRemovableGeminate(node)) geminate_nodes.push_back(node);
+        const bool is_valid = !node->has_attribute(NodeT::INVALID_NODE);
+        if (is_valid) ++valid_end_nodes;
+        if (IsRemovableGeminate(node)) {
+          geminate_nodes.push_back(node);
+          if (is_valid) ++valid_geminate_nodes;
+        }
       }
-      if (geminate_nodes.size() != end_nodes.size())
+      if (!geminate_nodes.empty() &&
+          geminate_nodes.size() != end_nodes.size() &&
+          (valid_end_nodes == 0 || valid_geminate_nodes < valid_end_nodes)) {
         lattice_->DeleteNodes(std::move(geminate_nodes));
+      }
     }
 
     return absl::OkStatus();
@@ -638,12 +649,23 @@ class JapaneseLatticePopulator {
     // Find nodes that end with っ.
     const auto& lnodes = lattice_->end_nodes(pos);
     absl::flat_hash_set<NodeT*> geminate_lnodes;
-    for (auto* node : lnodes)
-      if (IsRemovableGeminate(node)) geminate_lnodes.insert(node);
+    std::size_t valid_lnodes = 0;
+    std::size_t valid_geminate_lnodes = 0;
+    for (auto* node : lnodes) {
+      const bool is_valid = !node->has_attribute(NodeT::INVALID_NODE);
+      if (is_valid) ++valid_lnodes;
+      if (IsRemovableGeminate(node)) {
+        geminate_lnodes.insert(node);
+        if (is_valid) ++valid_geminate_lnodes;
+      }
+    }
     if (geminate_lnodes.empty()) return absl::OkStatus();
 
-    // Only remove these edges if there are other edges possible.
+    // Only remove these edges if there are other valid edges possible.
     if (geminate_lnodes.size() == lnodes.size()) return absl::OkStatus();
+    if (valid_lnodes > 0 && valid_geminate_lnodes == valid_lnodes) {
+      return absl::OkStatus();
+    }
 
     // Find nodes that cannot be preceded by a っ.
     std::vector<NodeT*> invalid_rnodes;
