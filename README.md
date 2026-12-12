@@ -90,13 +90,13 @@ The following auxiliary models are also released:
     alignment. Mecari uses short-unit words (SUWs) and this model can be used to
     get a more fine-grained alignment. This model can also be used to convert
     kanji+reading to pronunciation. See
-    [pron_converter/README.md](pron_converter/README.md).
+    [mecari/pron_converter/README.md](mecari/pron_converter/README.md).
 
 2.  `mecari_foreign_to_kana.bin` - a model for converting foreign script to
     kana, trained mostly on Latin script data. This model is embedded in all
     Mecari models except `mecari_tenji.bin` and is also provided as a separate
     file for standalone use. See
-    [foreign_script/foreign_to_kana/README.md](foreign_script/foreign_to_kana/README.md).
+    [mecari/foreign_script/foreign_to_kana/README.md](mecari/foreign_script/foreign_to_kana/README.md).
 
 ## Web Demo
 
