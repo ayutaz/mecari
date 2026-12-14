@@ -213,6 +213,18 @@ const MODELS: readonly ModelSpec[] = [
 const DEFAULT_MODEL_ID = 'mecari_readings';
 const PRON_ALIGNER_FILENAME = 'mecari_pron_aligner.bin';
 const MODEL_CACHE_NAME = 'mecari-models-v1';
+const HEAD_TIMEOUT_MS = 3000;
+const CACHED_GET_TIMEOUT_MS = 5000;
+const HEAD_CACHE_TTL_MS = 30_000;
+const NETWORK_BACKOFF_MS = 15_000;
+
+interface CachedHeadEntry {
+  readonly response: Response;
+  readonly fetchedAtMs: number;
+}
+
+const recentHeadResponses = new Map<string, CachedHeadEntry>();
+let modelNetworkFallbackUntilMs = 0;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -277,7 +289,87 @@ function isCachedResponseFresh(cached: Response, headResp: Response): boolean {
 
 interface OpenedAssetResponse {
   readonly response: Response;
+  readonly fromCache: boolean;
   readonly cacheDone: Promise<void>;
+}
+
+function isLoopbackUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname;
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '[::1]' ||
+      hostname === '::1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isOfflineForUrl(url: string): boolean {
+  return navigator.onLine === false && !isLoopbackUrl(url);
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, init);
+  }
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+  try {
+    return await fetch(url, {...init, signal: controller.signal});
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function consumeRecentHeadResponse(url: string): Response | null {
+  const recent = recentHeadResponses.get(url);
+  if (recent === undefined) {
+    return null;
+  }
+  recentHeadResponses.delete(url);
+  if (Date.now() - recent.fetchedAtMs < HEAD_CACHE_TTL_MS) {
+    return recent.response;
+  }
+  return null;
+}
+
+async function probeHeadResponse(
+  url: string,
+  cacheForReuse: boolean,
+): Promise<Response> {
+  let resp: Response;
+  try {
+    resp = await fetchWithTimeout(
+      url,
+      {method: 'HEAD', cache: 'no-store'},
+      HEAD_TIMEOUT_MS,
+    );
+  } catch (err: unknown) {
+    modelNetworkFallbackUntilMs = Date.now() + NETWORK_BACKOFF_MS;
+    recentHeadResponses.delete(url);
+    throw err;
+  }
+  if (resp.ok) {
+    modelNetworkFallbackUntilMs = 0;
+    if (cacheForReuse) {
+      recentHeadResponses.set(url, {response: resp, fetchedAtMs: Date.now()});
+    }
+  } else {
+    if (resp.status >= 500 || resp.status === 429) {
+      modelNetworkFallbackUntilMs = Date.now() + NETWORK_BACKOFF_MS;
+    }
+    recentHeadResponses.delete(url);
+  }
+  return resp;
 }
 
 async function openAssetResponse(
@@ -295,27 +387,92 @@ async function openAssetResponse(
   }
 
   if (cached !== null) {
-    try {
-      const headResp = await fetch(url, {method: 'HEAD', cache: 'no-store'});
-      if (headResp.ok && isCachedResponseFresh(cached, headResp)) {
-        return {response: cached, cacheDone: Promise.resolve()};
+    if (isOfflineForUrl(url)) {
+      return {
+        response: cached,
+        fromCache: true,
+        cacheDone: Promise.resolve(),
+      };
+    }
+    const recentHead = consumeRecentHeadResponse(url);
+    if (recentHead !== null) {
+      if (isCachedResponseFresh(cached, recentHead)) {
+        return {
+          response: cached,
+          fromCache: true,
+          cacheDone: Promise.resolve(),
+        };
       }
-    } catch {
-      // Offline: serve the previously cached model response.
-      return {response: cached, cacheDone: Promise.resolve()};
+    } else if (Date.now() < modelNetworkFallbackUntilMs) {
+      return {
+        response: cached,
+        fromCache: true,
+        cacheDone: Promise.resolve(),
+      };
+    } else {
+      try {
+        const headResp = await probeHeadResponse(url, false);
+        if (headResp.ok) {
+          if (isCachedResponseFresh(cached, headResp)) {
+            return {
+              response: cached,
+              fromCache: true,
+              cacheDone: Promise.resolve(),
+            };
+          }
+        } else if (headResp.status >= 500 || headResp.status === 429) {
+          return {
+            response: cached,
+            fromCache: true,
+            cacheDone: Promise.resolve(),
+          };
+        }
+      } catch {
+        // Offline or timed out: serve the previously cached model response.
+        return {
+          response: cached,
+          fromCache: true,
+          cacheDone: Promise.resolve(),
+        };
+      }
     }
   }
 
+  recentHeadResponses.delete(url);
   let response: Response;
   try {
-    response = await fetch(url, {cache: 'no-store'});
+    response =
+      cached !== null
+        ? await fetchWithTimeout(
+            url,
+            {cache: 'no-store'},
+            CACHED_GET_TIMEOUT_MS,
+          )
+        : await fetch(url, {cache: 'no-store'});
   } catch (err: unknown) {
+    modelNetworkFallbackUntilMs = Date.now() + NETWORK_BACKOFF_MS;
     if (cached !== null) {
-      return {response: cached, cacheDone: Promise.resolve()};
+      return {
+        response: cached,
+        fromCache: true,
+        cacheDone: Promise.resolve(),
+      };
     }
     throw err;
   }
-  if (!response.ok) {
+  if (response.status !== 200) {
+    if (response.status >= 500 || response.status === 429) {
+      modelNetworkFallbackUntilMs = Date.now() + NETWORK_BACKOFF_MS;
+      if (cached !== null) {
+        await response.body?.cancel().catch(() => {});
+        return {
+          response: cached,
+          fromCache: true,
+          cacheDone: Promise.resolve(),
+        };
+      }
+    }
+    await response.body?.cancel().catch(() => {});
     const statusDetail = response.statusText
       ? `${response.status} (${response.statusText})`
       : `${response.status}`;
@@ -325,11 +482,14 @@ async function openAssetResponse(
       }).`,
     );
   }
+  modelNetworkFallbackUntilMs = 0;
   const cacheDone =
     cache !== null
-      ? cache.put(url, response.clone()).catch(() => {})
+      ? cache.put(url, response.clone()).catch((err: unknown) => {
+          console.warn(`Failed to cache model asset "${filename}":`, err);
+        })
       : Promise.resolve();
-  return {response, cacheDone};
+  return {response, fromCache: false, cacheDone};
 }
 
 function registerServiceWorker(): void {
@@ -415,16 +575,25 @@ async function readResponseWithProgress(
   label: string,
   progress: ProgressPresenter,
   onChunk: (chunk: Uint8Array) => void,
+  fromCache = false,
 ): Promise<void> {
+  const contentEncoding = (response.headers.get('Content-Encoding') ?? '')
+    .trim()
+    .toLowerCase();
+  const isEncodedStream =
+    contentEncoding.length > 0 && contentEncoding !== 'identity';
   const contentLengthHeader = response.headers.get('Content-Length');
   const totalBytes =
-    contentLengthHeader !== null && contentLengthHeader.trim() !== ''
+    !isEncodedStream &&
+    contentLengthHeader !== null &&
+    contentLengthHeader.trim() !== ''
       ? Number(contentLengthHeader)
       : 0;
   const hasValidTotal = Number.isInteger(totalBytes) && totalBytes > 0;
+  const verb = fromCache ? 'Loading cached' : 'Downloading';
 
   if (!response.body) {
-    progress.show(`Downloading ${label}…`, null);
+    progress.show(`${verb} ${label}…`, null);
     const buf = new Uint8Array(await response.arrayBuffer());
     onChunk(buf);
     return;
@@ -434,35 +603,42 @@ async function readResponseWithProgress(
   let receivedBytes = 0;
   progress.show(
     hasValidTotal
-      ? `Downloading ${label}… 0.0 / ${formatMegabytes(totalBytes)} (0%)`
-      : `Downloading ${label}…`,
+      ? `${verb} ${label}… ${formatMegabytes(0)} / ${formatMegabytes(
+          totalBytes,
+        )} (0%)`
+      : `${verb} ${label}…`,
     hasValidTotal ? 0 : null,
   );
 
-  while (true) {
-    const {done, value} = await reader.read();
-    if (done) {
-      break;
-    }
-    if (value && value.byteLength > 0) {
-      receivedBytes += value.byteLength;
-      onChunk(value);
-      if (hasValidTotal) {
-        const fraction = Math.min(1, receivedBytes / totalBytes);
-        const pct = Math.round(fraction * 100);
-        progress.show(
-          `Loading ${label}… ${formatMegabytes(receivedBytes)} / ${formatMegabytes(
-            totalBytes,
-          )} (${pct}%)`,
-          fraction,
-        );
-      } else {
-        progress.show(
-          `Loading ${label}… ${formatMegabytes(receivedBytes)}`,
-          null,
-        );
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value && value.byteLength > 0) {
+        receivedBytes += value.byteLength;
+        onChunk(value);
+        if (hasValidTotal && receivedBytes <= totalBytes) {
+          const fraction = Math.min(1, receivedBytes / totalBytes);
+          const pct = Math.round(fraction * 100);
+          progress.show(
+            `${verb} ${label}… ${formatMegabytes(receivedBytes)} / ${formatMegabytes(
+              totalBytes,
+            )} (${pct}%)`,
+            fraction,
+          );
+        } else {
+          progress.show(
+            `${verb} ${label}… ${formatMegabytes(receivedBytes)}`,
+            null,
+          );
+        }
       }
     }
+  } catch (err: unknown) {
+    await reader.cancel().catch(() => {});
+    throw err;
   }
 }
 
@@ -629,9 +805,13 @@ function renderNormalizationAlignmentFromSpans(
 }
 
 function getSelectedModelId(form: HTMLFormElement): string {
-  const formData = new FormData(form);
-  const raw = formData.get('model');
-  if (typeof raw === 'string' && MODELS.some((m) => m.id === raw)) {
+  // Query the checked radio directly because disabled radios (such as an
+  // uncached model pill offline) are omitted from `new FormData(form)`.
+  const checked = form.querySelector<HTMLInputElement>(
+    'input[type="radio"][name="model"]:checked',
+  );
+  const raw = checked?.value ?? null;
+  if (raw !== null && MODELS.some((m) => m.id === raw)) {
     return raw;
   }
   return DEFAULT_MODEL_ID;
@@ -785,6 +965,7 @@ function syncUrlFromForm(
     inputElement instanceof HTMLTextAreaElement
       ? inputElement.defaultValue
       : null;
+  let emittedModelParam = false;
   for (const [name, value] of formData.entries()) {
     if (typeof value !== 'string') {
       continue;
@@ -793,8 +974,11 @@ function syncUrlFromForm(
     if (name === 'input' && value === defaultInput) {
       continue;
     }
-    if (name === 'model' && value === DEFAULT_MODEL_ID) {
-      continue;
+    if (name === 'model') {
+      emittedModelParam = true;
+      if (value === DEFAULT_MODEL_ID) {
+        continue;
+      }
     }
     if (name === 'ruby_prons' && value === 'strict') {
       continue;
@@ -812,6 +996,12 @@ function syncUrlFromForm(
       continue;
     }
     nextParams.set(name, value);
+  }
+  if (!emittedModelParam) {
+    const selectedModelId = getSelectedModelId(form);
+    if (selectedModelId !== DEFAULT_MODEL_ID) {
+      nextParams.set('model', selectedModelId);
+    }
   }
 
   if (!showSemioticsCheckbox.checked) {
@@ -1372,9 +1562,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     pronAlignerLoadPromise = (async () => {
       try {
-        const {response: resp, cacheDone} = await openAssetResponse(
-          PRON_ALIGNER_FILENAME,
-        );
+        const {
+          response: resp,
+          fromCache,
+          cacheDone,
+        } = await openAssetResponse(PRON_ALIGNER_FILENAME);
         const chunks: Uint8Array[] = [];
         let total = 0;
         await readResponseWithProgress(
@@ -1385,6 +1577,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             chunks.push(chunk);
             total += chunk.byteLength;
           },
+          fromCache,
         );
         await cacheDone;
         const combined = new Uint8Array(total);
@@ -1399,9 +1592,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             `Loading ${PRON_ALIGNER_FILENAME}`,
           );
         });
-      } catch (err: unknown) {
+      } finally {
         pronAlignerLoadPromise = null;
-        throw err;
       }
     })();
     return pronAlignerLoadPromise;
@@ -1423,9 +1615,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const loadPromise = (async () => {
       let decompressor: WasmStreamingXzDecompressor | null = null;
       try {
-        const {response: resp, cacheDone} = await openAssetResponse(
-          spec.filename,
-        );
+        const {
+          response: resp,
+          fromCache,
+          cacheDone,
+        } = await openAssetResponse(spec.filename);
         decompressor = new wasm.StreamingXzDecompressor();
         const activeDecompressor = decompressor;
         await readResponseWithProgress(
@@ -1440,20 +1634,34 @@ document.addEventListener('DOMContentLoaded', async () => {
               );
             });
           },
+          fromCache,
         );
         await cacheDone;
         scopedProgress.show(`Initializing ${spec.label}…`, 1);
         await new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
+          let settled = false;
+          let rafId = 0;
+          const finish = (): void => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          };
+          const timer = window.setTimeout(() => {
+            window.cancelAnimationFrame(rafId);
+            finish();
+          }, 50);
+          rafId = window.requestAnimationFrame(() => {
+            window.clearTimeout(timer);
+            finish();
+          });
         });
         checkWasmStatus(
           eng.loadModelFromDecompressor(spec.id, activeDecompressor),
           `Initializing ${spec.filename}`,
         );
-      } catch (err: unknown) {
-        modelLoadPromises.delete(spec.id);
-        throw err;
       } finally {
+        modelLoadPromises.delete(spec.id);
         if (decompressor !== null) {
           decompressor.delete();
         }
@@ -1478,55 +1686,114 @@ document.addEventListener('DOMContentLoaded', async () => {
     accentLatticeSection.classList.add('mecari-hidden');
   };
 
-  const probeAvailableModels = async (): Promise<Set<string>> => {
-    const available = new Set<string>();
+  interface ModelProbeResult {
+    readonly availableModelIds: Set<string>;
+    readonly allNetworkFailed: boolean;
+  }
+
+  const probeAvailableModels = async (): Promise<ModelProbeResult> => {
+    const availableModelIds = new Set<string>();
     const cache = await openModelCache();
-    await Promise.all(
-      MODELS.map(async (candidate) => {
-        const url = resolveModelAssetUrl(candidate.filename);
+    let anyNetworkSucceeded = false;
+
+    const checkAsset = async (
+      filename: string,
+      isLoadedInEngine: boolean,
+    ): Promise<boolean> => {
+      const url = resolveModelAssetUrl(filename);
+      if (!isOfflineForUrl(url)) {
         try {
-          const resp = await fetch(url, {
-            method: 'HEAD',
-          });
-          if (resp.ok) {
-            available.add(candidate.id);
-            return;
+          const resp = await probeHeadResponse(url, true);
+          if (resp.ok || resp.status === 405 || resp.status === 501) {
+            anyNetworkSucceeded = true;
+            return true;
+          }
+          if (resp.status < 500 && resp.status !== 429) {
+            anyNetworkSucceeded = true;
+            return isLoadedInEngine;
           }
         } catch {
-          // Fall back to CacheStorage below when unreachable or offline.
+          // Fall back to CacheStorage / in-memory check below.
         }
-        if (cache !== null) {
-          try {
-            const cached = await cache.match(url);
-            if (cached) {
-              available.add(candidate.id);
-            }
-          } catch {
-            // Ignore CacheStorage lookup errors while probing models.
+      }
+      if (isLoadedInEngine) {
+        return true;
+      }
+      if (cache !== null) {
+        try {
+          const cached = await cache.match(url);
+          if (cached) {
+            return true;
           }
+        } catch {
+          // Ignore CacheStorage lookup errors while probing models.
         }
-      }),
-    );
-    return available;
+      }
+      return false;
+    };
+
+    const [hasPronAligner, modelChecks] = await Promise.all([
+      checkAsset(
+        PRON_ALIGNER_FILENAME,
+        Boolean(engine && engine.hasPronAligner()),
+      ),
+      Promise.all(
+        MODELS.map(async (candidate) => ({
+          id: candidate.id,
+          ok: await checkAsset(
+            candidate.filename,
+            Boolean(engine && engine.hasModel(candidate.id)),
+          ),
+        })),
+      ),
+    ]);
+
+    if (hasPronAligner) {
+      for (const {id, ok} of modelChecks) {
+        if (ok) {
+          availableModelIds.add(id);
+        }
+      }
+    }
+    return {
+      availableModelIds,
+      allNetworkFailed: !anyNetworkSucceeded,
+    };
   };
 
-  const applyAvailableModelPills = (availableModelIds: Set<string>): void => {
-    if (availableModelIds.size === 0) {
-      return;
-    }
-    const currentModelId = getSelectedModelId(form);
+  const applyAvailableModelPills = (probeResult: ModelProbeResult): void => {
+    const {availableModelIds, allNetworkFailed} = probeResult;
     const radios = form.querySelectorAll<HTMLInputElement>(
       'input[type="radio"][name="model"]',
     );
+    if (availableModelIds.size === 0 && !allNetworkFailed) {
+      for (const radio of Array.from(radios)) {
+        radio.disabled = false;
+        const pillLabel = radio.closest('label');
+        if (pillLabel) {
+          pillLabel.title = '';
+        }
+      }
+      return;
+    }
+    const currentModelId = getSelectedModelId(form);
+    const offlineMode =
+      isOfflineForUrl(resolveModelAssetUrl(PRON_ALIGNER_FILENAME)) ||
+      allNetworkFailed;
     for (const radio of Array.from(radios)) {
+      const isLoaded = Boolean(
+        engine && engine.hasPronAligner() && engine.hasModel(radio.value),
+      );
       const isAvailable =
-        availableModelIds.has(radio.value) || radio.value === currentModelId;
+        availableModelIds.has(radio.value) ||
+        isLoaded ||
+        (!offlineMode && radio.value === currentModelId);
       radio.disabled = !isAvailable;
       const pillLabel = radio.closest('label');
       if (pillLabel) {
         pillLabel.title = isAvailable
           ? ''
-          : navigator.onLine === false
+          : offlineMode
             ? 'Not cached for offline use'
             : 'Unavailable in local ./models/ directory';
       }
@@ -1556,6 +1823,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       await ensurePronAlignerLoaded(wasmModule, engine);
+      if (seq !== requestSequence) {
+        return;
+      }
       await ensureModelLoaded(wasmModule, engine, selectedModel);
       if (seq !== requestSequence) {
         return;
@@ -1666,12 +1936,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         progress.setReady(selectedModel);
         showError(err instanceof Error ? err.message : String(err));
       }
+    } finally {
+      if (seq !== requestSequence && inputTextArea.value.trim().length === 0) {
+        const activeId = getSelectedModelId(form);
+        const hasActiveLoad =
+          pronAlignerLoadPromise !== null || modelLoadPromises.has(activeId);
+        if (!hasActiveLoad) {
+          const activeSpec = MODELS.find((m) => m.id === activeId) ?? MODELS[0];
+          progress.setReady(activeSpec);
+        }
+      }
     }
   };
 
   try {
     progress.show('Loading Mecari WebAssembly runtime…', null);
-    const [loadedWasm, availableModelIds] = await Promise.all([
+    const [loadedWasm, probeResult] = await Promise.all([
       loadMecariWasm(),
       probeAvailableModels(),
     ]);
@@ -1686,27 +1966,64 @@ document.addEventListener('DOMContentLoaded', async () => {
       }),
     );
 
-    if (availableModelIds.size > 0) {
+    if (probeResult.availableModelIds.size > 0) {
       const currentModelId = getSelectedModelId(form);
-      if (!hasExplicitModelUrlParam && !availableModelIds.has(currentModelId)) {
-        const firstAvailable = MODELS.find((m) => availableModelIds.has(m.id));
+      if (
+        !hasExplicitModelUrlParam &&
+        !probeResult.availableModelIds.has(currentModelId)
+      ) {
+        const firstAvailable = MODELS.find((m) =>
+          probeResult.availableModelIds.has(m.id),
+        );
         if (firstAvailable !== undefined) {
           setSelectedModelId(form, firstAvailable.id);
         }
       }
-      applyAvailableModelPills(availableModelIds);
     }
+    applyAvailableModelPills(probeResult);
 
-    const refreshAvailableModelPills = (): void => {
-      void probeAvailableModels().then((ids) => {
-        applyAvailableModelPills(ids);
+    let probeSequence = 0;
+    const refreshAvailableModelPills = (retryIfUnloaded: boolean): void => {
+      const probeSeq = ++probeSequence;
+      recentHeadResponses.clear();
+      modelNetworkFallbackUntilMs = 0;
+      void probeAvailableModels().then((result) => {
+        if (probeSeq !== probeSequence) {
+          return;
+        }
+        applyAvailableModelPills(result);
+        if (retryIfUnloaded && !result.allNetworkFailed && engine !== null) {
+          const selectedId = getSelectedModelId(form);
+          const selectedAvailable =
+            result.availableModelIds.size === 0 ||
+            result.availableModelIds.has(selectedId);
+          if (
+            selectedAvailable &&
+            (!engine.hasPronAligner() || !engine.hasModel(selectedId))
+          ) {
+            void runAnalysis();
+          }
+        }
       });
     };
-    window.addEventListener('online', refreshAvailableModelPills);
-    window.addEventListener('offline', refreshAvailableModelPills);
+    window.addEventListener('online', () => {
+      refreshAvailableModelPills(true);
+    });
+    window.addEventListener('offline', () => {
+      refreshAvailableModelPills(false);
+    });
 
     clearInputBtn.addEventListener('click', () => {
       inputTextArea.value = '';
+      ++requestSequence;
+      clearError();
+      const activeId = getSelectedModelId(form);
+      const hasActiveLoad =
+        pronAlignerLoadPromise !== null || modelLoadPromises.has(activeId);
+      if (!hasActiveLoad) {
+        const activeSpec = MODELS.find((m) => m.id === activeId) ?? MODELS[0];
+        progress.setReady(activeSpec);
+      }
       updateToolbarControlsState();
       syncUrlFromForm(
         form,
