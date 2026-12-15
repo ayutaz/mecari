@@ -357,7 +357,7 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
     expect(rubies[2].querySelector(':scope > rt')!.textContent).toBe('いち に');
 
     expect(el.textContent).not.toContain('∅');
-    expect(el.toPlainText()).toBe('ジャン(^じゃ!ん)＝１ー２(いち に)');
+    expect(el.toPlainText()).toBe('ジャン(じゃ↓ん)＝１ー２(いち に)');
     expect(el.toClipboardHtml()).not.toContain('∅');
     expect(el.toClipboardHtml()).toContain(
       '＝<ruby>１ー２<rp>(</rp><rt>いち に</rt><rp>)</rp></ruby>',
@@ -457,6 +457,19 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
     const tokens: RubyToken[] = [
       {
         leadingWhitespace: '',
+        surface: '生',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'なま',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 1,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '',
         surface: 'ビール',
         isSemiotic: false,
         pronParts: [
@@ -470,6 +483,7 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
       },
     ];
     const provider = createFakeProvider({
+      '生|なま': [{text: '生', pronunciation: 'なま', isTrivial: false}],
       'ビール|びーる': [
         {text: 'ビ', pronunciation: 'び', isTrivial: true},
         {text: 'ー', pronunciation: 'ー', isTrivial: true},
@@ -484,8 +498,24 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
       container,
     );
 
-    const outerRuby = container.querySelector(':scope > ruby.ruby-mecari')!;
-    const outerRts = outerRuby.querySelectorAll(':scope > rt');
+    const outerRubies = container.querySelectorAll(':scope > ruby.ruby-mecari');
+    expect(outerRubies.length).toBe(2);
+
+    // First token on line omits leading `/` while keeping down-pitch `↓`.
+    const firstPitchRuby = outerRubies[0].querySelector(
+      'rt ruby.ruby-mecari__pitch',
+    );
+    expect(firstPitchRuby).not.toBeNull();
+    expect(
+      firstPitchRuby!.querySelector('.ruby-mecari__pitch__phrase-start'),
+    ).toBeNull();
+    expect(
+      firstPitchRuby!.querySelector('.ruby-mecari__pitch__down-pitch')
+        ?.textContent,
+    ).toBe('↓');
+
+    // Subsequent phrase renders both `/` and `↓` without inner <rp> tags.
+    const outerRts = outerRubies[1].querySelectorAll(':scope > rt');
     expect(outerRts.length).toBe(3);
 
     const pitchRuby = outerRts[0].querySelector('ruby.ruby-mecari__pitch');
@@ -494,10 +524,10 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
     expect(
       pitchRuby!.querySelector('.ruby-mecari__pitch__phrase-start')
         ?.textContent,
-    ).toBe('^');
+    ).toBe('/');
     expect(
       pitchRuby!.querySelector('.ruby-mecari__pitch__down-pitch')?.textContent,
-    ).toBe('!');
+    ).toBe('↓');
     expect(outerRts[1].textContent).toBe('');
     expect(outerRts[2].textContent).toBe('');
   });
@@ -565,8 +595,8 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
       expect(rubies[0].hasAttribute('data-semiotic-mode')).toBeFalse();
       const outerRts = rubies[0].querySelectorAll(':scope > rt');
       expect(outerRts.length).toBe(2);
-      expect(outerRts[0].textContent).toBe('^さ!んがつ');
-      expect(outerRts[1].textContent).toBe('ついたち!');
+      expect(outerRts[0].textContent).toBe('さ↓んがつ');
+      expect(outerRts[1].textContent).toBe('ついたち↓');
       expect(rubies[0].querySelectorAll(':scope > rp').length).toBe(4);
       expect(rubies[1].querySelector(':scope > rt')!.textContent).toBe(
         'しゅくじつ',
@@ -728,7 +758,7 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
     // With pitch accents (verifies Katakana digraph mora splitting on `シェ`).
     el.render(tokens, {...DEFAULT_CONFIG, displayPitchAccents: true}, provider);
     expect(el.toPlainText()).toBe(
-      'Google(^グ!ーグル) Shake(^シェ!イク) T(ティー)シャツ 10:30 AM(ごぜん じゅうじ さんじゅっぷん) 東京(とうきょう)',
+      'Google(グ↓ーグル) Shake(/シェ↓イク) T(ティー)シャツ 10:30 AM(ごぜん じゅうじ さんじゅっぷん) 東京(とうきょう)',
     );
   });
 
@@ -885,6 +915,20 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
       [
         tokens[0],
         {
+          leadingWhitespace: '',
+          surface: '１日',
+          normalizedSurface: '1日',
+          isSemiotic: true,
+          pronParts: [
+            {
+              pronunciation: 'ついたち',
+              hasAccent: true,
+              phraseStart: true,
+              accentType: 4,
+            },
+          ],
+        },
+        {
           leadingWhitespace: ' ',
           surface: '<a&"b">',
           isSemiotic: false,
@@ -902,10 +946,16 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
       {...DEFAULT_CONFIG, displayPitchAccents: true},
       provider,
     );
-    expect(el.toPlainText()).toBe('３月(^さ!んがつ) <a&"b">(エー)');
-    expect(el.toClipboardHtml()).toContain(
-      '<span style="color:#c2410c;font-size:82%;font-weight:700;vertical-align:text-top">^</span>さ<span style="color:#c2410c;font-size:82%;font-weight:700">!</span>んがつ',
+    expect(el.toPlainText()).toBe(
+      '３月(さ↓んがつ)１日(/ついたち↓) <a&"b">(エー)',
     );
+    expect(el.toClipboardHtml()).toContain(
+      'さ<span style="color:#c2410c;font-size:82%;font-weight:700">↓</span>んがつ',
+    );
+    expect(el.toClipboardHtml()).toContain(
+      '<span style="color:#c2410c;font-size:82%;font-weight:700">/</span>ついたち<span style="color:#c2410c;font-size:82%;font-weight:700">↓</span>',
+    );
+    expect(el.toClipboardHtml()).not.toContain('vertical-align:text-top');
     expect(el.toClipboardHtml()).toContain('&lt;a&amp;&quot;b&quot;&gt;');
   });
 
@@ -961,7 +1011,169 @@ describe('<mecari-ruby> and renderTokensToRubyDom', () => {
     el.render(tokens, {...DEFAULT_CONFIG, displayPitchAccents: true}, provider);
     const rtsWithPitch = el.querySelectorAll('ruby.ruby-mecari > rt');
     expect(rtsWithPitch.length).toBe(2);
-    expect(el.toPlainText()).toBe('㍿(^かぶしき が!いしゃ)テスト(^て!すと)');
+    expect(el.toPlainText()).toBe('㍿(かぶしき が↓いしゃ)テスト(/て↓すと)');
+  });
+
+  it('omits leading / at input start and after line breaks while preserving mid-line phrase boundaries', () => {
+    const el = document.createElement('mecari-ruby') as MecariRuby;
+    const provider = createFakeProvider({
+      'これ|これ': [{text: 'これ', pronunciation: 'これ', isTrivial: true}],
+      'は|は': [{text: 'は', pronunciation: 'は', isTrivial: true}],
+      'テスト|てすと': [
+        {text: 'テスト', pronunciation: 'てすと', isTrivial: true},
+      ],
+      '東京|とうきょう': [
+        {text: '東京', pronunciation: 'とうきょう', isTrivial: false},
+      ],
+      '晴れ|はれ': [
+        {text: '晴', pronunciation: 'は', isTrivial: false},
+        {text: 'れ', pronunciation: 'れ', isTrivial: true},
+      ],
+    });
+
+    const tokens: RubyToken[] = [
+      {
+        leadingWhitespace: '',
+        surface: '「',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: '∅',
+            hasAccent: false,
+            phraseStart: false,
+            accentType: 0,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '',
+        surface: 'これ',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'これ',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 0,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '',
+        surface: 'は',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'は',
+            hasAccent: true,
+            phraseStart: false,
+            accentType: 0,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '',
+        surface: 'テスト',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'てすと',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 0,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '\n',
+        surface: '東京',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'とうきょう',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 0,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '',
+        surface: '晴れ',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'はれ',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 2,
+          },
+        ],
+      },
+    ];
+
+    el.render(tokens, {...DEFAULT_CONFIG, displayPitchAccents: true}, provider);
+    // Line 1: leading `∅` does not consume line start, so initial flat trivial
+    // `これ` omits redundant furigana, while mid-line flat `テスト` shows `/`.
+    // Line 2: newline resets line start, so `東京` omits `/` and `晴れ` shows `/`.
+    expect(el.toPlainText()).toBe(
+      '「これはテスト(/てすと)\n東京(とうきょう)晴(/は)れ(れ↓)',
+    );
+
+    // Multi-part token at start of input suppresses `/` only on its first
+    // spoken part and keeps `/` on the second part.
+    const multiPartTokens: RubyToken[] = [
+      {
+        leadingWhitespace: '',
+        surface: '３月１日',
+        normalizedSurface: '3月1日',
+        isSemiotic: true,
+        pronParts: [
+          {
+            pronunciation: 'さんがつ',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 1,
+          },
+          {
+            pronunciation: 'ついたち',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 4,
+          },
+        ],
+      },
+      {
+        leadingWhitespace: '',
+        surface: '晴れ',
+        isSemiotic: false,
+        pronParts: [
+          {
+            pronunciation: 'はれ',
+            hasAccent: true,
+            phraseStart: true,
+            accentType: 2,
+          },
+        ],
+      },
+    ];
+    el.render(
+      multiPartTokens,
+      {...DEFAULT_CONFIG, displayPitchAccents: true},
+      provider,
+    );
+    expect(el.toPlainText()).toBe(
+      '３月１日(さ↓んがつ /ついたち↓)晴(/は)れ(れ↓)',
+    );
+
+    // Even when an initial semiotic is unannotated, subsequent phrases on the
+    // same line still show `/`.
+    el.render(
+      multiPartTokens,
+      {...DEFAULT_CONFIG, annotateSemiotics: false, displayPitchAccents: true},
+      provider,
+    );
+    expect(el.toPlainText()).toBe('３月１日晴(/は)れ(れ↓)');
   });
 
   it('preserves leading and trailing spaces around line breaks in multi-line input', () => {

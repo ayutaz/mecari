@@ -187,7 +187,7 @@ const MODELS: readonly ModelSpec[] = [
     id: 'mecari_readings_pitch',
     filename: 'mecari_readings_pitch.bin.xz',
     label: 'Readings + Pitch',
-    description: 'Readings with pitch accent, e.g. 東京都 → ^とうきょ!うと',
+    description: 'Readings with pitch accent, e.g. 東京都 → とうきょ↓うと',
   },
   {
     id: 'mecari_prons',
@@ -200,7 +200,7 @@ const MODELS: readonly ModelSpec[] = [
     filename: 'mecari_prons_pitch.bin.xz',
     label: 'Pronunciations + Pitch',
     description:
-      'Pronunciations with pitch accent, e.g. 東京都 → ^とーきょ!ーと',
+      'Pronunciations with pitch accent, e.g. 東京都 → とーきょ↓ーと',
   },
   {
     id: 'mecari_tenji',

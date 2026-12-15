@@ -94,12 +94,28 @@ function isOmittedPronunciation(pron: string): boolean {
   return pron.length === 0 || pron === EMPTY_PRON || pron === UNK_PRON;
 }
 
-function pronPartHasPitchAccentAnnotation(part: RubyPronPart): boolean {
-  return part.hasAccent && (part.accentType !== 0 || part.phraseStart);
+function isSpokenPronunciation(pron: string): boolean {
+  return !isOmittedPronunciation(pron) && !pron.startsWith('sil-');
 }
 
-function tokenHasPitchAccentAnnotation(token: RubyToken): boolean {
-  return token.pronParts.some(pronPartHasPitchAccentAnnotation);
+function pronPartHasPitchAccentAnnotation(
+  part: RubyPronPart,
+  suppressPhraseStart: boolean,
+): boolean {
+  const effectivePhraseStart = part.phraseStart && !suppressPhraseStart;
+  return part.hasAccent && (part.accentType !== 0 || effectivePhraseStart);
+}
+
+function tokenHasPitchAccentAnnotation(
+  token: RubyToken,
+  suppressPhraseStartIndices: ReadonlySet<number>,
+): boolean {
+  return token.pronParts.some((part, index) =>
+    pronPartHasPitchAccentAnnotation(
+      part,
+      suppressPhraseStartIndices.has(index),
+    ),
+  );
 }
 
 function createMarkedMoraNode(
@@ -116,14 +132,14 @@ function createMarkedMoraNode(
   if (phraseStart) {
     const startRt = doc.createElement('rt');
     startRt.classList.add('ruby-mecari__pitch__phrase-start');
-    startRt.textContent = '^';
+    startRt.textContent = '/';
     pitchRuby.appendChild(startRt);
   }
   pitchRuby.appendChild(doc.createTextNode(mora));
   if (downPitch) {
     const downRt = doc.createElement('rt');
     downRt.classList.add('ruby-mecari__pitch__down-pitch');
-    downRt.textContent = '!';
+    downRt.textContent = '↓';
     pitchRuby.appendChild(downRt);
   }
   return pitchRuby;
@@ -212,6 +228,7 @@ function appendWholeTextToken(
   token: RubyToken,
   config: RubyRenderConfig,
   provider: RubyAlignmentProvider,
+  suppressPhraseStartIndices: ReadonlySet<number>,
   wholeSpanIsForeign?: boolean,
 ): void {
   const rtFrag = doc.createDocumentFragment();
@@ -225,8 +242,10 @@ function appendWholeTextToken(
       Boolean(pronPart.isForeignScript ?? wholeSpanIsForeign);
     let accentInfo: AccentInfo | null = null;
     if (config.displayPitchAccents && pronPart.hasAccent) {
+      const effectivePhraseStart =
+        pronPart.phraseStart && !suppressPhraseStartIndices.has(i);
       accentInfo = {
-        phraseStart: pronPart.phraseStart ? 0 : null,
+        phraseStart: effectivePhraseStart ? 0 : null,
         downPitch: pronPart.accentType,
       };
     }
@@ -275,6 +294,7 @@ function appendTextToken(
   token: RubyToken,
   config: RubyRenderConfig,
   provider: RubyAlignmentProvider,
+  suppressPhraseStartIndices: ReadonlySet<number>,
 ): void {
   const fineGrained = config.fineGrained ?? true;
   const showAll = config.pronCompareMode === 'all';
@@ -286,7 +306,14 @@ function appendTextToken(
       provider.isSpecialPronunciation(part.pronunciation),
     )
   ) {
-    appendWholeTextToken(doc, rubyEl, token, config, provider);
+    appendWholeTextToken(
+      doc,
+      rubyEl,
+      token,
+      config,
+      provider,
+      suppressPhraseStartIndices,
+    );
     return;
   }
 
@@ -301,7 +328,14 @@ function appendTextToken(
   );
 
   if (spans.length === 0) {
-    appendWholeTextToken(doc, rubyEl, token, config, provider);
+    appendWholeTextToken(
+      doc,
+      rubyEl,
+      token,
+      config,
+      provider,
+      suppressPhraseStartIndices,
+    );
     return;
   }
 
@@ -309,7 +343,8 @@ function appendTextToken(
     if (
       !showAll &&
       spans[0].isTrivial &&
-      (!config.displayPitchAccents || !tokenHasPitchAccentAnnotation(token))
+      (!config.displayPitchAccents ||
+        !tokenHasPitchAccentAnnotation(token, suppressPhraseStartIndices))
     ) {
       appendRubyPair(doc, rubyEl, token.surface, null);
     } else {
@@ -319,6 +354,7 @@ function appendTextToken(
         token,
         config,
         provider,
+        suppressPhraseStartIndices,
         spans[0].isForeignScript,
       );
     }
@@ -384,7 +420,10 @@ function appendTextToken(
       const renderedMoras = provider.countMoras(
         pronPart.pronunciation.slice(0, subnodePronPos),
       );
-      const phraseStart = pronPart.phraseStart && renderedMoras === 0;
+      const phraseStart =
+        pronPart.phraseStart &&
+        !suppressPhraseStartIndices.has(subnodeI) &&
+        renderedMoras === 0;
       const sliceMoras = provider.countMoras(pron);
       if (
         phraseStart ||
@@ -442,7 +481,21 @@ export function renderTokensToRubyDom(
   const doc = container.ownerDocument;
   const fragment = doc.createDocumentFragment();
 
+  let hasSpokenPronOnLine = false;
   for (const token of tokens) {
+    if (token.leadingWhitespace.includes('\n')) {
+      hasSpokenPronOnLine = false;
+    }
+    const suppressPhraseStartIndices = new Set<number>();
+    for (let i = 0; i < token.pronParts.length; i++) {
+      if (!isSpokenPronunciation(token.pronParts[i].pronunciation)) {
+        continue;
+      }
+      if (!hasSpokenPronOnLine) {
+        suppressPhraseStartIndices.add(i);
+        hasSpokenPronOnLine = true;
+      }
+    }
     appendWhitespaceNodes(doc, fragment, token.leadingWhitespace);
     const rubyEl = doc.createElement('ruby');
     rubyEl.classList.add('ruby-mecari');
@@ -450,7 +503,14 @@ export function renderTokensToRubyDom(
     if (token.isSemiotic && !config.annotateSemiotics) {
       appendRubyPair(doc, rubyEl, token.surface, null);
     } else {
-      appendTextToken(doc, rubyEl, token, config, provider);
+      appendTextToken(
+        doc,
+        rubyEl,
+        token,
+        config,
+        provider,
+        suppressPhraseStartIndices,
+      );
     }
     fragment.appendChild(rubyEl);
   }
@@ -485,11 +545,7 @@ function serializeRtInnerHtml(rtEl: Element): string {
           } else if (sub.nodeType === Node.ELEMENT_NODE) {
             const subEl = sub as Element;
             const marker = escapeHtml(subEl.textContent ?? '');
-            if (subEl.classList.contains('ruby-mecari__pitch__phrase-start')) {
-              out += `<span style="color:#c2410c;font-size:82%;font-weight:700;vertical-align:text-top">${marker}</span>`;
-            } else {
-              out += `<span style="color:#c2410c;font-size:82%;font-weight:700">${marker}</span>`;
-            }
+            out += `<span style="color:#c2410c;font-size:82%;font-weight:700">${marker}</span>`;
           }
         }
       } else {

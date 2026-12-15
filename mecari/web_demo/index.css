@@ -743,18 +743,17 @@ mecari-ruby.mecari-ruby-display:empty {
   font-weight: 700;
 }
 
-.ruby-mecari__pitch__phrase-start {
-  vertical-align: text-top;
+.ruby-mecari__pitch rt.ruby-mecari__pitch__phrase-start {
+  margin-inline: 0.05em;
+  vertical-align: baseline;
 }
 
-.ruby-mecari__pitch:first-child .ruby-mecari__pitch__phrase-start {
-  margin-right: -1px;
-  text-indent: -1px;
-}
-
-.ruby-mecari__pitch__down-pitch {
-  text-align: right;
+.ruby-mecari__pitch rt.ruby-mecari__pitch__down-pitch {
+  display: inline-flex;
+  font-variant-east-asian: proportional-width;
+  justify-content: center;
   vertical-align: middle;
+  width: 0.6em;
 }
 
 /* Prominent Analysis Internals Toggle & Panel */
