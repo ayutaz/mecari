@@ -311,22 +311,63 @@ function isOfflineForUrl(url: string): boolean {
   return navigator.onLine === false && !isLoopbackUrl(url);
 }
 
+function createAbortError(): Error {
+  const err = new Error('Request aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<Response> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   if (typeof AbortController === 'undefined') {
     return fetch(url, init);
   }
-  const controller = new AbortController();
+  const timeoutController = new AbortController();
+  const hasAbortSignalAny =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function';
+  let onExternalAbort: (() => void) | null = null;
+  let fetchSignal: AbortSignal;
+  if (signal !== undefined && hasAbortSignalAny) {
+    fetchSignal = AbortSignal.any([timeoutController.signal, signal]);
+  } else {
+    if (signal !== undefined) {
+      onExternalAbort = (): void => {
+        timeoutController.abort();
+      };
+      signal.addEventListener('abort', onExternalAbort, {once: true});
+    }
+    fetchSignal = timeoutController.signal;
+  }
   const timer = window.setTimeout(() => {
-    controller.abort();
+    timeoutController.abort();
   }, timeoutMs);
+  const isHeadRequest = (init.method ?? 'GET').toUpperCase() === 'HEAD';
+  let succeeded = false;
   try {
-    return await fetch(url, {...init, signal: controller.signal});
+    const resp = await fetch(url, {...init, signal: fetchSignal});
+    succeeded = true;
+    return resp;
+  } catch (err: unknown) {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    throw err;
   } finally {
     window.clearTimeout(timer);
+    if ((!succeeded || isHeadRequest) && onExternalAbort !== null) {
+      signal?.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -345,15 +386,23 @@ function consumeRecentHeadResponse(url: string): Response | null {
 async function probeHeadResponse(
   url: string,
   cacheForReuse: boolean,
+  signal?: AbortSignal,
 ): Promise<Response> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   let resp: Response;
   try {
     resp = await fetchWithTimeout(
       url,
       {method: 'HEAD', cache: 'no-store'},
       HEAD_TIMEOUT_MS,
+      signal,
     );
   } catch (err: unknown) {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     modelNetworkFallbackUntilMs = Date.now() + NETWORK_BACKOFF_MS;
     recentHeadResponses.delete(url);
     throw err;
@@ -374,9 +423,16 @@ async function probeHeadResponse(
 
 async function openAssetResponse(
   filename: string,
+  signal?: AbortSignal,
 ): Promise<OpenedAssetResponse> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   const url = resolveModelAssetUrl(filename);
   const cache = await openModelCache();
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   let cached: Response | null = null;
   if (cache !== null) {
     try {
@@ -384,6 +440,9 @@ async function openAssetResponse(
     } catch {
       cached = null;
     }
+  }
+  if (signal?.aborted) {
+    throw createAbortError();
   }
 
   if (cached !== null) {
@@ -411,7 +470,7 @@ async function openAssetResponse(
       };
     } else {
       try {
-        const headResp = await probeHeadResponse(url, false);
+        const headResp = await probeHeadResponse(url, false, signal);
         if (headResp.ok) {
           if (isCachedResponseFresh(cached, headResp)) {
             return {
@@ -428,6 +487,9 @@ async function openAssetResponse(
           };
         }
       } catch {
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
         // Offline or timed out: serve the previously cached model response.
         return {
           response: cached,
@@ -438,6 +500,9 @@ async function openAssetResponse(
     }
   }
 
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   recentHeadResponses.delete(url);
   let response: Response;
   try {
@@ -447,9 +512,13 @@ async function openAssetResponse(
             url,
             {cache: 'no-store'},
             CACHED_GET_TIMEOUT_MS,
+            signal,
           )
-        : await fetch(url, {cache: 'no-store'});
+        : await fetch(url, {cache: 'no-store', signal});
   } catch (err: unknown) {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     modelNetworkFallbackUntilMs = Date.now() + NETWORK_BACKOFF_MS;
     if (cached !== null) {
       return {
@@ -459,6 +528,10 @@ async function openAssetResponse(
       };
     }
     throw err;
+  }
+  if (signal?.aborted) {
+    await response.body?.cancel().catch(() => {});
+    throw createAbortError();
   }
   if (response.status !== 200) {
     if (response.status >= 500 || response.status === 429) {
@@ -486,7 +559,9 @@ async function openAssetResponse(
   const cacheDone =
     cache !== null
       ? cache.put(url, response.clone()).catch((err: unknown) => {
-          console.warn(`Failed to cache model asset "${filename}":`, err);
+          if (!signal?.aborted && !isAbortError(err)) {
+            console.warn(`Failed to cache model asset "${filename}":`, err);
+          }
         })
       : Promise.resolve();
   return {response, fromCache: false, cacheDone};
@@ -576,7 +651,12 @@ async function readResponseWithProgress(
   progress: ProgressPresenter,
   onChunk: (chunk: Uint8Array) => void,
   fromCache = false,
+  signal?: AbortSignal,
 ): Promise<void> {
+  if (signal?.aborted) {
+    await response.body?.cancel().catch(() => {});
+    throw createAbortError();
+  }
   const contentEncoding = (response.headers.get('Content-Encoding') ?? '')
     .trim()
     .toLowerCase();
@@ -595,11 +675,18 @@ async function readResponseWithProgress(
   if (!response.body) {
     progress.show(`${verb} ${label}…`, null);
     const buf = new Uint8Array(await response.arrayBuffer());
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     onChunk(buf);
     return;
   }
 
   const reader = response.body.getReader();
+  const onAbort = (): void => {
+    void reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener('abort', onAbort, {once: true});
   let receivedBytes = 0;
   progress.show(
     hasValidTotal
@@ -612,7 +699,13 @@ async function readResponseWithProgress(
 
   try {
     while (true) {
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
       const {done, value} = await reader.read();
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
       if (done) {
         break;
       }
@@ -638,7 +731,12 @@ async function readResponseWithProgress(
     }
   } catch (err: unknown) {
     await reader.cancel().catch(() => {});
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     throw err;
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -1524,17 +1622,33 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeAnalysisRawInput = '';
   let activeNormalizationEdits: WasmIcuEdits | null = null;
   let pronAlignerLoadPromise: Promise<void> | null = null;
-  const modelLoadPromises = new Map<string, Promise<void>>();
+  interface InFlightModelLoad {
+    readonly modelId: string;
+    readonly controller: AbortController;
+    readonly promise: Promise<void>;
+  }
+  let activeModelLoad: InFlightModelLoad | null = null;
   let requestSequence = 0;
 
-  const createModelProgress = (targetModelId: string): ProgressPresenter => ({
+  const abortSupersededModelLoad = (keepModelId: string | null): void => {
+    if (activeModelLoad !== null && activeModelLoad.modelId !== keepModelId) {
+      const superseded = activeModelLoad;
+      activeModelLoad = null;
+      superseded.controller.abort();
+    }
+  };
+
+  const createModelProgress = (
+    targetModelId: string,
+    signal: AbortSignal,
+  ): ProgressPresenter => ({
     show(message: string, fraction: number | null): void {
-      if (getSelectedModelId(form) === targetModelId) {
+      if (!signal.aborted && getSelectedModelId(form) === targetModelId) {
         progress.show(message, fraction);
       }
     },
     setReady(targetSpec: ModelSpec): void {
-      if (getSelectedModelId(form) === targetModelId) {
+      if (!signal.aborted && getSelectedModelId(form) === targetModelId) {
         progress.setReady(targetSpec);
       }
     },
@@ -1605,13 +1719,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     spec: ModelSpec,
   ): Promise<void> => {
     if (eng.hasModel(spec.id)) {
+      abortSupersededModelLoad(null);
       return Promise.resolve();
     }
-    const inFlight = modelLoadPromises.get(spec.id);
-    if (inFlight !== undefined) {
-      return inFlight;
+    if (activeModelLoad !== null && activeModelLoad.modelId === spec.id) {
+      return activeModelLoad.promise;
     }
-    const scopedProgress = createModelProgress(spec.id);
+    abortSupersededModelLoad(spec.id);
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const scopedProgress = createModelProgress(spec.id, signal);
+    scopedProgress.show(`Loading ${spec.label}…`, null);
     const loadPromise = (async () => {
       let decompressor: WasmStreamingXzDecompressor | null = null;
       try {
@@ -1619,7 +1737,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           response: resp,
           fromCache,
           cacheDone,
-        } = await openAssetResponse(spec.filename);
+        } = await openAssetResponse(spec.filename, signal);
+        if (signal.aborted) {
+          await resp.body?.cancel().catch(() => {});
+          throw createAbortError();
+        }
         decompressor = new wasm.StreamingXzDecompressor();
         const activeDecompressor = decompressor;
         await readResponseWithProgress(
@@ -1635,8 +1757,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
           },
           fromCache,
+          signal,
         );
+        if (signal.aborted) {
+          throw createAbortError();
+        }
         await cacheDone;
+        if (signal.aborted) {
+          throw createAbortError();
+        }
         scopedProgress.show(`Initializing ${spec.label}…`, 1);
         await new Promise<void>((resolve) => {
           let settled = false;
@@ -1656,18 +1785,23 @@ document.addEventListener('DOMContentLoaded', async () => {
             finish();
           });
         });
+        if (signal.aborted) {
+          throw createAbortError();
+        }
         checkWasmStatus(
           eng.loadModelFromDecompressor(spec.id, activeDecompressor),
           `Initializing ${spec.filename}`,
         );
       } finally {
-        modelLoadPromises.delete(spec.id);
+        if (activeModelLoad?.controller === controller) {
+          activeModelLoad = null;
+        }
         if (decompressor !== null) {
           decompressor.delete();
         }
       }
     })();
-    modelLoadPromises.set(spec.id, loadPromise);
+    activeModelLoad = {modelId: spec.id, controller, promise: loadPromise};
     return loadPromise;
   };
 
@@ -1821,6 +1955,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeModelBadge.textContent = selectedModel.filename;
     const rawInput = inputTextArea.value;
 
+    const needsModel = !engine.hasModel(selectedModel.id);
+    abortSupersededModelLoad(needsModel ? selectedModel.id : null);
+    if (!engine.hasPronAligner()) {
+      if (pronAlignerLoadPromise === null) {
+        progress.show(`Loading ${PRON_ALIGNER_FILENAME}…`, null);
+      }
+    } else if (needsModel && activeModelLoad?.modelId !== selectedModel.id) {
+      progress.show(`Loading ${selectedModel.label}…`, null);
+    }
+
     try {
       await ensurePronAlignerLoaded(wasmModule, engine);
       if (seq !== requestSequence) {
@@ -1932,7 +2076,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         statusOrRes.delete();
       }
     } catch (err: unknown) {
-      if (seq === requestSequence) {
+      if (seq === requestSequence && !isAbortError(err)) {
         progress.setReady(selectedModel);
         showError(err instanceof Error ? err.message : String(err));
       }
@@ -1940,7 +2084,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (seq !== requestSequence && inputTextArea.value.trim().length === 0) {
         const activeId = getSelectedModelId(form);
         const hasActiveLoad =
-          pronAlignerLoadPromise !== null || modelLoadPromises.has(activeId);
+          pronAlignerLoadPromise !== null ||
+          activeModelLoad?.modelId === activeId;
         if (!hasActiveLoad) {
           const activeSpec = MODELS.find((m) => m.id === activeId) ?? MODELS[0];
           progress.setReady(activeSpec);
@@ -2019,7 +2164,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       clearError();
       const activeId = getSelectedModelId(form);
       const hasActiveLoad =
-        pronAlignerLoadPromise !== null || modelLoadPromises.has(activeId);
+        pronAlignerLoadPromise !== null ||
+        activeModelLoad?.modelId === activeId;
       if (!hasActiveLoad) {
         const activeSpec = MODELS.find((m) => m.id === activeId) ?? MODELS[0];
         progress.setReady(activeSpec);

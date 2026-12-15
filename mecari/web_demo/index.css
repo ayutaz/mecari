@@ -154,13 +154,19 @@ a:hover {
 }
 
 .mecari-model-switcher {
-  background-color: var(--bg-pill-track);
   border: 0;
+  margin: 0;
+  max-width: 100%;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.mecari-model-switcher__track {
+  background-color: var(--bg-pill-track);
   border-radius: 9px;
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.2rem;
-  margin: 0;
   max-width: 100%;
   padding: 0.2rem;
 }
@@ -174,9 +180,11 @@ a:hover {
 }
 
 .mecari-model-pill input[type="radio"] {
+  clip-path: inset(50%);
   height: 1px;
+  margin: 0;
   opacity: 0;
-  pointer-events: none;
+  overflow: hidden;
   position: absolute;
   width: 1px;
 }
@@ -1154,9 +1162,13 @@ mecari-ruby.mecari-ruby-display:empty {
   }
 
   .mecari-model-switcher {
-    display: flex;
     flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .mecari-model-switcher__track {
+    display: flex;
+    width: 100%;
   }
 
   .mecari-model-pill span {

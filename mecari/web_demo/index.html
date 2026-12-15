@@ -42,26 +42,28 @@
         <div class="mecari-composer__toolbar">
           <fieldset class="mecari-model-switcher">
             <legend class="mecari-visually-hidden">Analysis model</legend>
-            <label class="mecari-model-pill">
-              <input type="radio" name="model" value="mecari_readings" checked>
-              <span data-text="Readings">Readings</span>
-            </label>
-            <label class="mecari-model-pill">
-              <input type="radio" name="model" value="mecari_readings_pitch">
-              <span data-text="Readings + Pitch">Readings + Pitch</span>
-            </label>
-            <label class="mecari-model-pill">
-              <input type="radio" name="model" value="mecari_prons">
-              <span data-text="Pronunciations">Pronunciations</span>
-            </label>
-            <label class="mecari-model-pill">
-              <input type="radio" name="model" value="mecari_prons_pitch">
-              <span data-text="Pronunciations + Pitch">Pronunciations + Pitch</span>
-            </label>
-            <label class="mecari-model-pill">
-              <input type="radio" name="model" value="mecari_tenji">
-              <span data-text="Tenji">Tenji</span>
-            </label>
+            <div class="mecari-model-switcher__track">
+              <label class="mecari-model-pill">
+                <input type="radio" name="model" value="mecari_readings" checked>
+                <span data-text="Readings">Readings</span>
+              </label>
+              <label class="mecari-model-pill">
+                <input type="radio" name="model" value="mecari_readings_pitch">
+                <span data-text="Readings + Pitch">Readings + Pitch</span>
+              </label>
+              <label class="mecari-model-pill">
+                <input type="radio" name="model" value="mecari_prons">
+                <span data-text="Pronunciations">Pronunciations</span>
+              </label>
+              <label class="mecari-model-pill">
+                <input type="radio" name="model" value="mecari_prons_pitch">
+                <span data-text="Pronunciations + Pitch">Pronunciations + Pitch</span>
+              </label>
+              <label class="mecari-model-pill">
+                <input type="radio" name="model" value="mecari_tenji">
+                <span data-text="Tenji">Tenji</span>
+              </label>
+            </div>
           </fieldset>
           <button type="button" id="model-help-btn" class="mecari-help-btn"
                   aria-label="About model variants" aria-haspopup="dialog"
