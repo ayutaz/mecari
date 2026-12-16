@@ -36,3 +36,12 @@ def test_pages_workflow_checks_the_notice_files():
     yml = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     m = re.search(r"for f in (.*?); do", yml, re.S)
     assert m and "NOTICE.txt" in m.group(1).split() and "LICENSE-DATA.md" in m.group(1).split()
+
+
+def test_pages_downloads_models_from_the_upstream_release():
+    """このフォークの最新 Release は京阪式の資産（本家のモデルを含まない）なので、デモのモデルは本家の Release から取る。"""
+    yml = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "MODEL_REPO: google/mecari" in yml
+    step = yml[yml.index("Download models from"):yml.index("Configure Pages")]
+    assert step.count('--repo "${MODEL_REPO}"') == 2, step
+    assert '--repo "${REPO}"' not in step

@@ -93,12 +93,14 @@ jobs:
       - name: Download models from latest GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
+          # This fork's own latest Release carries Keihan assets, not the upstream models, so the demo
+          # takes the (Apache-2.0) models from the upstream repository's latest Release.
+          MODEL_REPO: google/mecari
         run: |
           touch _site/.nojekyll
           mkdir -p _site/models
-          if gh release view --repo "${REPO}" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '^mecari_.*\.bin'; then
-            gh release download --repo "${REPO}" \
+          if gh release view --repo "${MODEL_REPO}" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '^mecari_.*\.bin'; then
+            gh release download --repo "${MODEL_REPO}" \
               --pattern 'mecari_*.bin*' \
               --dir _site/models \
               --clobber
