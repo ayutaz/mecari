@@ -79,6 +79,7 @@ class _SignalGuard:
         self._previous: dict = {}
         self.deferring = False
         self.pending: list[int] = []
+        self.on_first = None  # 最初の信号で呼ぶ（session はワーカーの stop を渡し、with の巻き戻しを待たずに破棄を始める）
 
     def install(self) -> None:
         if threading.current_thread() is not threading.main_thread():
@@ -100,6 +101,11 @@ class _SignalGuard:
                 pass
             return
         self.deferring = True  # 以後の信号は記録だけ（with を抜ける途中・後始末の途中で割り込まない）
+        if self.on_first is not None:
+            try:
+                self.on_first()  # 本体の巻き戻し（スレッドプールの終了待ちなど）が長くても、破棄はすぐ始まる
+            except Exception:
+                pass
         raise _signal_exception(signum)
 
     def defer(self) -> None:
@@ -592,6 +598,7 @@ def session(
     _precheck(max_price, est_hours, ledger)
     r = _Reaper(client, ledger, sleep)
     guard = _SignalGuard()
+    guard.on_first = r.stop
     exc: BaseException | None = None
     try:
         guard.install()  # SIGTERM・SIGHUP・2 回目の Ctrl-C でも後始末を最後まで行う（モジュールの説明）
@@ -605,11 +612,13 @@ def session(
         exc = e
         raise
     finally:
-        guard.defer()  # ここから先の信号は記録だけ（破棄と台帳記録の後で伝える）
         try:
-            _settle(r, exc, guard)
-        finally:
-            guard.restore()
+            guard.defer()  # ここから先の信号は記録だけ（破棄と台帳記録の後で伝える）
+        finally:  # defer の直前に信号が来ても後始末を飛ばさない（破棄は on_first で始まっている）
+            try:
+                _settle(r, exc, guard)
+            finally:
+                guard.restore()
 
 
 def endpoint(info: dict, port: int) -> str | None:

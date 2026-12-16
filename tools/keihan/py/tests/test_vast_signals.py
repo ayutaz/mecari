@@ -186,3 +186,37 @@ def test_session_in_a_worker_thread_does_not_touch_signal_handlers(tmp_path, mon
     t.start()
     t.join()
     assert errors == [] and c.destroyed == [5]
+
+
+SLOW_UNWIND = CHILD.replace(
+    "    (work / \"READY\").write_text(\"1\")\n    time.sleep(30)\n",
+    "    from concurrent.futures import ThreadPoolExecutor\n"
+    "    with ThreadPoolExecutor(max_workers=1) as ex:  # run_mass open と同じ: 抜けるときに実行中の仕事を待つ\n"
+    "        ex.submit(time.sleep, 25)\n"
+    "        (work / \"READY\").write_text(\"1\")\n"
+    "        time.sleep(30)\n",
+)
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_first_signal_starts_destroy_without_waiting_for_the_body_to_unwind(tmp_path, sig):
+    """N1: with の本体が抜けるのに時間がかかっても（ThreadPoolExecutor の終了待ち）、最初の信号ですぐ破棄が始まり、
+    台帳に記録される。その後 SIGKILL されてもインスタンスは残らない。"""
+    assert SLOW_UNWIND != CHILD
+    script = tmp_path / "child.py"
+    script.write_text(SLOW_UNWIND, encoding="utf-8")
+    (tmp_path / "RELEASE").write_text("1")
+    p = subprocess.Popen([sys.executable, str(script), str(tmp_path)], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, text=True)
+    try:
+        _wait(tmp_path / "READY")
+        p.send_signal(sig)
+        _wait(tmp_path / "DESTROYED", timeout=8.0)  # 本体の終了待ち（25 秒）より前
+        ledger = tmp_path / "ledger.jsonl"
+        t = time.time() + 5
+        while not (ledger.exists() and ledger.read_text().strip()) and time.time() < t:
+            time.sleep(0.02)
+        assert [json.loads(x)["destroyed"] for x in ledger.read_text().splitlines()] == [True]
+    finally:
+        p.kill()
+        p.communicate()

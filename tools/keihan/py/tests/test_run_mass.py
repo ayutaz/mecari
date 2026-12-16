@@ -186,3 +186,31 @@ def test_build_writes_outputs_manifest_and_keeps_rejected_out_of_gen_dir(tmp_pat
     assert "Codex" in man["statement"] and "gemma" not in man["statement"].lower() and "Qwen" not in man["statement"]
     assert man["generators"]["codex"]["cli_version"] == run_mass.CODEX_INFO["cli_version"]
     assert man["generators"]["codex"]["model"] == run_mass.CODEX_INFO["model"]
+
+
+def test_map_batches_cancels_queued_batches_when_one_aborts():
+    """N1: 例外（BudgetExceeded や Ctrl-C）で止まったら、待ち行列のバッチを走らせずに抜ける。"""
+    import threading
+
+    from keihan_tools.gen import run_mass
+
+    ran: list[int] = []
+    lock = threading.Lock()
+
+    def fn(i):
+        if i == 0:
+            raise RuntimeError("abort")
+        with lock:
+            ran.append(i)
+        return i
+
+    import pytest
+    with pytest.raises(RuntimeError):
+        run_mass.map_batches(fn, list(range(50)), workers=1)
+    assert len(ran) < 49
+
+
+def test_map_batches_returns_results_in_order():
+    from keihan_tools.gen import run_mass
+
+    assert run_mass.map_batches(lambda i: i * 2, [1, 2, 3], workers=2) == [2, 4, 6]

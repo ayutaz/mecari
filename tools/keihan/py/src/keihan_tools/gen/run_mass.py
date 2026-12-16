@@ -132,9 +132,21 @@ def run_codex_mass(plan: list[dict], *, complete=None, work: Path = WORK_M, rule
         except Exception as e:  # 1 バッチの失敗で止めない（結果ファイルを作らないので次回また試す）
             log(f"codex {b['id']}: error {e!r}")
 
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        list(ex.map(one, todo))
+    map_batches(one, todo, workers=workers)
     return len(todo)
+
+
+def map_batches(fn, items: list, *, workers: int) -> list:
+    """ex.map と同じ結果。ただし例外（BudgetExceeded・Ctrl-C・SIGTERM）で止まったときは待ち行列の仕事を取り消し、
+    実行中の仕事を待たずに抜ける（vast の session がすぐ後始末に進めるように）。"""
+    ex = ThreadPoolExecutor(max_workers=workers)
+    try:
+        out = list(ex.map(fn, items))
+    except BaseException:
+        ex.shutdown(wait=False, cancel_futures=True)
+        raise
+    ex.shutdown(wait=True)
+    return out
 
 
 def run_open_mass(plan: list[dict], generators: list[str], *, max_price: float, est_hours: float, client=None,
@@ -210,8 +222,7 @@ def run_open_mass(plan: list[dict], generators: list[str], *, max_price: float, 
                 left = mass.pending(plan, g, work)
                 if not left:
                     break
-                with ThreadPoolExecutor(max_workers=workers) as ex:
-                    st = list(ex.map(one, left))
+                st = map_batches(one, left, workers=workers)
                 log(f"{g}: pass {attempt + 1}: {len(left)} batches, ok={st.count('ok')} "
                     f"discarded={st.count('discarded')} error={st.count('error')}")
             res["done"][g] = len(todo[g]) - len(mass.pending(plan, g, work))
