@@ -1,6 +1,6 @@
 # Copyright 2026 The Mecari Keihan fork contributors.
 # SPDX-License-Identifier: Apache-2.0
-"""フォークの著作権表記を確かめる（google/mecari のフォーク元 8c688b8 との差分から機械的に選ぶ）。
+"""フォークの著作権表記を確かめる（取り込んだ google/mecari の main（FORK_BASE）との差分から機械的に選ぶ）。
 
 - フォークで新しく作ったファイル: 先頭に FORK_LINE があり、本家（Google）の著作権行が無い。
 - 本家のファイルを変更したもの: 本家の著作権行の直後の行が MODIFIED_LINE（Apache-2.0 §4(b)）。
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
-FORK_BASE = "8c688b865ea15adec1c7d8a7454d5dee6aa8ea95"  # google/mecari のフォーク元
+FORK_BASE = "2ec33bb6b3d29c5dee03e869b9fabefb371e2146"  # 取り込んだ google/mecari の main。本家をリベースで取り込んだら更新する
 FORK_LINE = "Copyright 2026 The Mecari Keihan fork contributors."
 MODIFIED_LINE = "Modified 2026 by The Mecari Keihan fork contributors."
 UPSTREAM = re.compile(r"^(\W*)Copyright \d{4} Google LLC\.?\s*$")
