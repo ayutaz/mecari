@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -64,6 +65,18 @@ MoraAlignment GetTokenNodeMoraAlignment(
   return GetMoraAlignment(token_moras, node_moras, fuzzy_match_alignment);
 }
 
+// The Keihan-type register in effect at byte `pron_begin` of `part`: the
+// part's register (already propagated from its phrase start, see
+// `PropagateAccentRegister()`), unless the part's down-pitch is before
+// `pron_begin` (after the down-pitch, states are register-free).
+inline bool LowOnsetAt(const Token::PronPart& part, int pron_begin) {
+  if (!part.has_accent() || !part.accent().low_onset()) return false;
+  const auto type = part.accent().type();
+  return type == 0 ||
+         LengthInMora(absl::string_view(part.pron()).substr(0, pron_begin)) <
+             type;
+}
+
 template <typename NodeT>
 bool Match(const Token& token, int token_part_index, int token_pron_begin,
            const NodeT& node, const MoraAlignment& mora_alignment,
@@ -90,6 +103,12 @@ bool Match(const Token& token, int token_part_index, int token_pron_begin,
         return false;
       }
       if (results != nullptr) (*results)[subnode_index].phrase_start = true;
+    }
+    // A subnode takes the register in effect where it starts.
+    if (results != nullptr && subnode_pron_pos == 0 &&
+        subnode_index < results->size()) {
+      (*results)[subnode_index].low_onset =
+          LowOnsetAt(token_part(), token_pron_begin);
     }
 
     // Advance token moras.
@@ -125,11 +144,14 @@ bool Match(const Token& token, int token_part_index, int token_pron_begin,
     }
 
     // Advance the subnode moras.
-    for (const auto& mora : alignment_pair.second) {
+    const std::size_t num_node_moras = alignment_pair.second.size();
+    for (std::size_t i = 0; i < num_node_moras; ++i) {
+      const auto& mora = alignment_pair.second[i];
       subnode_pron_pos += mora.size();
       ++subnode_mora_pos;
       if (subnode_pron_pos == node.subnodes[subnode_index].pron().size()) {
         subnode_pron_pos = 0;
+        const bool down_pitch_here = accent_matched;
         if (accent_matched) {
           if (results != nullptr)
             (*results)[subnode_index].type = subnode_mora_pos;
@@ -140,6 +162,14 @@ bool Match(const Token& token, int token_part_index, int token_pron_begin,
         }
         subnode_mora_pos = 0;
         ++subnode_index;
+        // The next subnode starts inside this alignment pair (ぐぁ ↔ ぐ|あ), so
+        // the register was not set for it above: it continues the register of
+        // the subnode just finished, unless that one holds the down-pitch.
+        if (results != nullptr && i + 1 < num_node_moras &&
+            subnode_index < results->size()) {
+          (*results)[subnode_index].low_onset =
+              !down_pitch_here && (*results)[subnode_index - 1].low_onset;
+        }
       } else if (subnode_pron_pos >
                  node.subnodes[subnode_index].pron().size()) {
         // Subnode does not end at a mora boundary. Abort.
@@ -241,7 +271,8 @@ class FuzzyTokenToNodeAligner {
         if (subnode.accent_label == nullptr)
           subnode.accent_label = allocator_->New<AccentLabel>();
       }
-      subnode.set_oracle_accent(accent.phrase_start, accent.type);
+      subnode.set_oracle_accent(accent.phrase_start, accent.type,
+                                accent.low_onset);
     }
 
     return true;

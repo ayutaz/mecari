@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -67,9 +68,11 @@ cc_library(
     hdrs = ["japanese_pronunciation_list_data_builder.h"],
     deps = [
         "//mecari:corpus_cc_proto",
+        "//mecari:keihan_lexical_accent",
         "//mecari/lexicon:japanese_pronunciation_codebook",
         "//mecari/lexicon:japanese_pronunciation_list_data_cc_fbs",
         "//mecari/lexicon:japanese_pronunciation_list_data_cc_fbs_transitive_deps",
+        "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/container:inlined_vector",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
@@ -174,6 +177,7 @@ cc_test(
     deps = [
         ":japanese_dictionary_builder",
         "//mecari:corpus_cc_proto",
+        "//mecari:keihan_lexical_accent",
         "//mecari/lexicon:japanese_dictionary_tag",
         "//mecari/lexicon:japanese_lexicon",
         "//mecari/lexicon:japanese_lexicon_data_cc_fbs",

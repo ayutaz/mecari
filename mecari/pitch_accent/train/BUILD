@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,6 +30,7 @@ cc_library(
         "//mecari:japanese_lattice_populator_resources",
         "//mecari:japanese_moras",
         "//mecari/pitch_accent:japanese_accent_feature_extractor",
+        "//mecari/pitch_accent:japanese_accent_label",
         "//mecari/pitch_accent:japanese_allowed_accent_labels",
         "//mecari/pitch_accent:japanese_analyzer_with_linear_accent_scorer",
         "@abseil-cpp//absl/algorithm:container",
@@ -65,6 +67,7 @@ cc_library(
         "//mecari/pitch_accent:japanese_accent_label",
         "//mecari/pitch_accent:japanese_accent_state",
         "//mecari/pitch_accent:japanese_analyzer_with_linear_accent_scorer",
+        "//mecari/pitch_accent:japanese_corpus_pitch_accent",
         "@abseil-cpp//absl/container:inlined_vector",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
@@ -94,6 +97,7 @@ cc_test(
     deps = [
         ":japanese_analyzer_with_linear_accent_scorer_for_train",
         ":japanese_pitch_accent_trainer",
+        "//mecari:corpus_cc_proto",
         "//mecari:japanese_lattice_mecari",
         "//mecari:japanese_lattice_populator_resources",
         "//mecari:japanese_node_mecari",
@@ -101,8 +105,10 @@ cc_test(
         "//mecari/pitch_accent:accent_label",
         "//mecari/pitch_accent:japanese_accent_feature_extractor",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_config_cc_fbs",
+        "//mecari/pitch_accent:japanese_accent_label",
         "//mecari/pitch_accent:japanese_accent_state",
         "//mecari/testing:mecari_test_main",
+        "//mecari/testing:parse_text_proto",
         "@abseil-cpp//absl/log:check",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/strings",

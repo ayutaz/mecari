@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -30,15 +31,18 @@
 #include "gloop/util/task/status_matchers.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "mecari/corpus.pb.h"
 #include "mecari/japanese_lattice_mecari.h"
 #include "mecari/japanese_lattice_populator_resources.h"
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/pitch_accent/accent_label.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_config.lite.fbs.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/pitch_accent/japanese_accent_state.h"
 #include "mecari/pitch_accent/train/japanese_analyzer_with_linear_accent_scorer_for_train.h"
 #include "mecari/subnodes_iterator.h"
+#include "mecari/testing/parse_text_proto.h"
 #include "protobuf-matchers/protocol-buffer-matchers.h"
 #include "subako_nlp/structured_perceptron/feature.h"
 #include "subako_nlp/structured_perceptron/feature_indexer.lite.fbs.h"
@@ -48,6 +52,8 @@ namespace mecari::japanese {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
+using ::mecari::ParseTextProtoOrDie;
 
 flatbuffers::FlatBufferBuilder MakeFeatureExtractorConfig() {
   flatbuffers::FlatBufferBuilder fbb;
@@ -457,6 +463,24 @@ TEST_F(JapanesePitchAccentTrainerTest, MultiShardInstanceRepopulateTest) {
   const auto res2 = inst2.Decode(*indexer_->mutable_weight_vector());
   EXPECT_GE(res1.loss, 0.0f);
   EXPECT_GE(res2.loss, 0.0f);
+}
+
+// A Tokyo-type model has no low-onset labels: training it on `^L` data is an
+// error, not a silent loss of the register.
+TEST_F(JapanesePitchAccentTrainerTest, TokyoModeRejectsLowOnsetOracle) {
+  const AnnotatedSentence sentence = ParseTextProtoOrDie(R"pb(
+    tokens {
+      surface: "空"
+      pron_parts {
+        pron: "そら"
+        accent { begin_group: true low_onset: true }
+      }
+    }
+  )pb");
+  TrainingCorpus output, failed;
+  EXPECT_THAT(ResegmentPitchAccentExamples(*analyzer_, {&sentence}, output,
+                                           failed, AccentSystem::kTokyo),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

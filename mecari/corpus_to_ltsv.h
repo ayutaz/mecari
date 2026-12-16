@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -45,6 +46,13 @@ enum LTSVOutputFlags {
 
   // Populate spelling on pron and reading parts, e.g. じゅー_0/十.
   LTSV_OUTPUT_SPELLING = 1 << 6,
+
+  // Output the Keihan-type fields `low_onset` (the register of the phrase) and
+  // `pitch` (H/L per mora, `KeihanPitchPattern`), one value per pron part as
+  // in `pron` ("-" for parts without an accent), after the other columns of
+  // tokens with an accented pron part. Only for sentences: the pitch depends
+  // on the whole phrase, so token-level `ToLTSV` ignores this flag.
+  LTSV_OUTPUT_KEIHAN_FIELDS = 1 << 7,
 };
 
 // Flags for corpus sentence output in LTSV format.

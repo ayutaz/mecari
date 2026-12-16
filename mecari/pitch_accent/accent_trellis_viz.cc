@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -86,8 +87,8 @@ class AccentTrellisLattice
 std::string MakeNodeLabel(const AccentTrellisNode& n) {
   std::string label = absl::StrCat(
       SubNodeAccentDebugString(
-          *n.subnode,
-          JapaneseAccentLabel{n.state.phrase_start(), n.state.type()}),
+          *n.subnode, JapaneseAccentLabel{n.state.phrase_start(),
+                                          n.state.type(), n.state.low_onset()}),
       " (", n.state.FormatDescription(), ")");
   if (n.best_prev == nullptr) {
     absl::StrAppendFormat(&label, "\n%.2f", n.emission_score);
@@ -233,18 +234,21 @@ absl::StatusOr<std::string> AccentTrellisToVizJson(
     }
     using FE = JapaneseAccentFeatureExtractor;
     FE::EdgeFeatures edge_features;
+    const AccentSystem accent_system =
+        accent_feature_extractor->accent_system();
     if (first_null_subnode == nullptr) {
       accent_feature_extractor->ExtractEdgeFeatures(
-          prev_subnode, prev_state, curr_subnode, curr_state, edge_features);
+          prev_subnode, prev_state, curr_subnode, curr_state, edge_features,
+          accent_system);
     } else {
       FE::EdgeFeatures temp;
       accent_feature_extractor->ExtractEdgeFeatures(
           prev_subnode, prev_state, *first_null_subnode,
-          JapaneseAccentState::Null(), temp);
+          JapaneseAccentState::Null(), temp, accent_system);
       edge_features.insert(edge_features.end(), temp.begin(), temp.end());
       accent_feature_extractor->ExtractEdgeFeatures(
           *last_null_subnode, JapaneseAccentState::Null(), curr_subnode,
-          curr_state, temp);
+          curr_state, temp, accent_system);
       edge_features.insert(edge_features.end(), temp.begin(), temp.end());
     }
     edge_dfvec->reserve(edge_features.size());

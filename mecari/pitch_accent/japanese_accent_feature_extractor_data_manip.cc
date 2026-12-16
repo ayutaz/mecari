@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -25,14 +26,16 @@ namespace mecari {
 flatbuffers::Offset<JapaneseAccentFeatureExtractorConfig> FromProto(
     flatbuffers::FlatBufferBuilder* fbb,
     const fbsproto::JapaneseAccentFeatureExtractorConfig& proto) {
-  return CreateJapaneseAccentFeatureExtractorConfig(*fbb, proto.version());
+  return CreateJapaneseAccentFeatureExtractorConfig(*fbb, proto.version(),
+                                                    proto.accent_system());
 }
 
 flatbuffers::Offset<JapaneseAccentFeatureExtractorConfig> Copy(
     flatbuffers::FlatBufferBuilder* fbb,
     const JapaneseAccentFeatureExtractorConfig* data) {
   CHECK_NE(data, nullptr);
-  return CreateJapaneseAccentFeatureExtractorConfig(*fbb, data->version());
+  return CreateJapaneseAccentFeatureExtractorConfig(*fbb, data->version(),
+                                                    data->accent_system());
 }
 
 }  // namespace mecari

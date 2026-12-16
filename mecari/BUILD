@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -156,6 +157,7 @@ cc_library(
     deps = [
         ":corpus_cc_proto",
         ":japanese_moras",
+        "//mecari/keihan:pitch_pattern",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
@@ -172,7 +174,10 @@ cc_test(
     deps = [
         ":corpus_cc_proto",
         ":corpus_to_ltsv",
+        ":io",
+        ":japanese_mcorpus_format",
         "//mecari/testing:mecari_test_main",
+        "@abseil-cpp//absl/strings:string_view",
     ],
 )
 
@@ -339,9 +344,36 @@ cc_test(
 )
 
 cc_library(
+    name = "keihan_lexical_accent",
+    srcs = ["keihan_lexical_accent.cc"],
+    hdrs = ["keihan_lexical_accent.h"],
+    deps = [
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/numeric:bits",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_test(
+    name = "keihan_lexical_accent_test",
+    srcs = ["keihan_lexical_accent_test.cc"],
+    deps = [
+        ":keihan_lexical_accent",
+        "//mecari/testing:mecari_test_main",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@gloop//gloop/util/task:status_matchers",
+    ],
+)
+
+cc_library(
     name = "base_japanese_node",
     hdrs = ["base_japanese_node.h"],
     deps = [
+        ":keihan_lexical_accent",
         ":special_prons",
         "//mecari/lexicon:japanese_dictionary_tag",
         "//mecari/pitch_accent:japanese_accent_label",
@@ -617,11 +649,13 @@ cc_library(
         ":corpus_to_ltsv",
         ":filesystem",
         ":japanese_mcorpus_format",
+        ":keihan_lexical_accent",
         ":ltsv",
         ":pron_type",
         ":proto_util",
         ":xz_decompress",
         "//mecari/corpus:concatenate_corpora",
+        "//mecari/pitch_accent:japanese_corpus_pitch_accent",
         "//mecari/pitch_accent:japanese_pitch_accent_annotation_parser",
         "//mecari/pron_converter:convert_to_tenji_reading",
         "//mecari/pron_converter:pron_aligner_data",
@@ -714,6 +748,7 @@ cc_library(
         "//mecari/lexicon/builder:japanese_dictionary_prune",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_data_manip",
+        "//mecari/pitch_accent:japanese_accent_label",
         "//mecari/pitch_accent/train:japanese_pitch_accent_trainer",
         "//mecari/pron_converter:pron_aligner_data_file_loader",
         "@abseil-cpp//absl/algorithm:container",
@@ -955,6 +990,7 @@ cc_binary(
         ":trainer",
         "//mecari/pitch_accent:japanese_accent_feature_extractor",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_config_cc_proto",
+        "//mecari/pitch_accent:japanese_accent_label",
         "@abseil-cpp//absl/flags:flag",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
@@ -981,6 +1017,8 @@ cc_binary(
         ":japanese_analyzer_file_loader",
         ":japanese_mcorpus_format",
         ":japanese_nodes_to_sentence",
+        "//mecari/keihan:two_stage_analyzer",
+        "//mecari/pitch_accent:japanese_accent_label",
         "@abseil-cpp//absl/container:flat_hash_map",
         "@abseil-cpp//absl/flags:flag",
         "@abseil-cpp//absl/log",
@@ -1027,6 +1065,24 @@ cc_binary(
         "@abseil-cpp//absl/status:status_macros",
         "@gloop//gloop/base:init_google",
         "@subako_nlp//subako_nlp/structured_perceptron:metric",
+    ],
+)
+
+# Prints the pitch accent system (tokyo/keihan) embedded in a linear model.
+cc_binary(
+    name = "mecari_model_accent_system_main",
+    srcs = ["mecari_model_accent_system_main.cc"],
+    deps = [
+        ":filesystem",
+        ":japanese_model_linear_cc_fbs",
+        "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
+        "//mecari/pitch_accent:japanese_accent_label",
+        "@abseil-cpp//absl/flags:flag",
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@flatbuffers",
+        "@gloop//gloop/base:init_google",
     ],
 )
 
@@ -1151,6 +1207,7 @@ cc_test(
         ":corpus_cc_proto",
         ":japanese_lattice_populator",
         ":japanese_lattice_populator_resources",
+        ":keihan_lexical_accent",
         ":pron_type",
         ":span",
         "//mecari/char_category:japanese_char_categories",
@@ -1173,6 +1230,7 @@ cc_library(
         ":corpus_cc_proto",
         ":detokenizer",
         ":japanese_lattice_populator",
+        ":keihan_lexical_accent",
         ":path_constraint",
         ":span",
         ":special_prons",
@@ -1474,6 +1532,7 @@ cc_library(
     hdrs = ["japanese_nodes_to_sentence.h"],
     deps = [
         ":corpus_cc_proto",
+        ":keihan_lexical_accent",
         ":text",
         "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/status",
@@ -1531,6 +1590,7 @@ cc_test(
         "//mecari/lexicon:japanese_lexicon",
         "//mecari/lexicon/builder:japanese_dictionary_builder",
         "//mecari/mecab_mozc:japanese_lattice_mecab",
+        "//mecari/pitch_accent:japanese_accent_label",
         "//mecari/testing:mecari_test_main",
         "//mecari/testing:parse_text_proto",
         "//mecari/testing:tokens",

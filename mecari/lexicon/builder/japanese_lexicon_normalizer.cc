@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -70,17 +71,33 @@ struct MergedTags {
   }
 };
 
+// Merges the Tokyo-type `lex_accent_type` and the Keihan-type
+// `keihan_lex_accent` of each pron part.
 struct MergedAccents {
   std::vector<std::vector<uint32_t>> parts_accents;
+  // Keihan-type accents as `KeihanKey()`.
+  std::vector<std::vector<uint64_t>> parts_keihan_keys;
+
+  // Orders by type, then H before L. Keeps any type, so that the lexicon
+  // builder can reject out-of-range ones.
+  static uint64_t KeihanKey(const mecari::Token::PronPart::KeihanLexAccent& a) {
+    return (uint64_t{a.type()} << 1) | (a.low_onset() ? 1 : 0);
+  }
 
   void Extract(mecari::Token& token) {
     const size_t num_parts = token.pron_parts_size();
     parts_accents.resize(num_parts);
+    parts_keihan_keys.resize(num_parts);
     for (int i = 0; i < num_parts; ++i) {
       mecari::Token::PronPart& pron_part = *token.mutable_pron_parts(i);
       parts_accents[i] = {pron_part.lex_accent_type().begin(),
                           pron_part.lex_accent_type().end()};
       pron_part.clear_lex_accent_type();
+      parts_keihan_keys[i].clear();
+      for (const auto& accent : pron_part.keihan_lex_accent()) {
+        parts_keihan_keys[i].push_back(KeihanKey(accent));
+      }
+      pron_part.clear_keihan_lex_accent();
     }
   }
 
@@ -88,6 +105,8 @@ struct MergedAccents {
     for (int i = 0; i < parts_accents.size(); ++i) {
       absl::c_move(other.parts_accents[i],
                    std::back_inserter(parts_accents[i]));
+      absl::c_move(other.parts_keihan_keys[i],
+                   std::back_inserter(parts_keihan_keys[i]));
     }
   }
 
@@ -98,6 +117,15 @@ struct MergedAccents {
       auto end = std::unique(accents.begin(), accents.end());
       token.mutable_pron_parts(i)->mutable_lex_accent_type()->Assign(
           accents.begin(), end);
+
+      std::vector<uint64_t>& keys = parts_keihan_keys[i];
+      absl::c_sort(keys);
+      keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+      for (const uint64_t key : keys) {
+        auto& accent = *token.mutable_pron_parts(i)->add_keihan_lex_accent();
+        accent.set_type(static_cast<uint32_t>(key >> 1));
+        accent.set_low_onset((key & 1) != 0);
+      }
     }
   }
 };
@@ -155,7 +183,8 @@ bool HasNonStarPron(const mecari::Token& token) {
 
 // Merges tokens that are almost identical except for a few fields:
 //
-// 1. `lex_accent_types` are merged (deduplication happens later)
+// 1. `lex_accent_types` and `keihan_lex_accent` are merged (deduplication
+//    happens later)
 // 2. `tags` are merged.
 // 3. `summary` attributes are joined with ", ".
 // 4. `keep` is set to true if any of the tokens has `keep() == true`.

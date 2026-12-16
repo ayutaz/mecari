@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,6 +18,7 @@
 #include <initializer_list>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -35,6 +37,7 @@
 #include "mecari/lexicon/japanese_lexicon.h"
 #include "mecari/mecab_mozc/japanese_lattice_mecab.h"
 #include "mecari/path_constraint.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/span.h"
 #include "mecari/special_prons.h"
 #include "mecari/testing/parse_text_proto.h"
@@ -44,6 +47,7 @@
 namespace mecari {
 namespace {
 using ::mecari::ParseTextProtoOrDie;
+using ::testing::ElementsAre;
 
 // In this test suite we only populate the lattice from dictionary.
 
@@ -1132,11 +1136,68 @@ TEST(SentenceHasConstraintTest, Basic) {
   EXPECT_TRUE(SentenceHasConstraint(s));
 }
 
+// The oracle accent copied from the annotation keeps the Keihan-type register
+// (low_onset), both on inserted nodes and on matched lattice nodes.
+TYPED_TEST_P(JapaneseAnnotationPopulatorTest,
+             MaybeInsertConstraintNodeKeepsKeihanRegister) {
+  using Lattice = TypeParam;
+
+  JapaneseDictionaryBuilder builder;
+  ABSL_ASSERT_OK(this->BuildDictionary(builder));
+
+  Lattice lattice;
+  ABSL_EXPECT_OK(lattice.SetText("ABCD"));
+  InsertNode(lattice, 2, 2, 4, {"あめ", "が"});
+
+  // 空を: ^Lそら お (no node in the span: the node is inserted).
+  const Token sora_wo = ParseTextProtoOrDie(R"pb(
+    surface: "AB"
+    pron_parts {
+      pron: "そら"
+      accent { begin_group: true low_onset: true }
+    }
+    pron_parts {
+      pron: "お"
+      accent { low_onset: true }
+    }
+  )pb");
+  // 雨が: ^Lあめ! が (matches the existing node).
+  const Token ame_ga = ParseTextProtoOrDie(R"pb(
+    surface: "CD"
+    pron_parts {
+      pron: "あめ"
+      accent { begin_group: true type: 2 low_onset: true }
+    }
+    pron_parts {
+      pron: "が"
+      accent {}
+    }
+  )pb");
+
+  auto ap = this->BuildAnnotationPopulator(&lattice);
+  ABSL_ASSERT_OK(ap.MaybeInsertConstraintNode(Span::Build(0, 0, 2), sora_wo));
+  ABSL_ASSERT_OK(ap.MaybeInsertConstraintNode(Span::Build(2, 2, 4), ame_ga));
+
+  const auto oracle_accents = [&lattice](int begin) {
+    std::vector<std::optional<JapaneseAccentLabel>> result;
+    for (const auto* node : lattice.begin_nodes(begin))
+      for (const auto& subnode : node->subnodes)
+        result.push_back(subnode.oracle_accent());
+    return result;
+  };
+  using Label = JapaneseAccentLabel;
+  EXPECT_THAT(oracle_accents(0),
+              ElementsAre(Label{true, 0, true}, Label{false, 0, true}));
+  EXPECT_THAT(oracle_accents(2),
+              ElementsAre(Label{true, 2, true}, Label{false, 0, false}));
+}
+
 REGISTER_TYPED_TEST_SUITE_P(
     JapaneseAnnotationPopulatorTest, MatchOrInsertFromAnnotationTest,
-    MaybeInsertConstraintNodeTest, MaybeInsertConstraintNode_FuzzyMatchTest,
-    MaybeInsertLiteralNodeTest, MaybeInsertCompoundNodeTest,
-    MaybeInsertCompoundNodeSilTest, MaybeInsertCompoundNodeWithFuzzyMatchTest,
+    MaybeInsertConstraintNodeKeepsKeihanRegister, MaybeInsertConstraintNodeTest,
+    MaybeInsertConstraintNode_FuzzyMatchTest, MaybeInsertLiteralNodeTest,
+    MaybeInsertCompoundNodeTest, MaybeInsertCompoundNodeSilTest,
+    MaybeInsertCompoundNodeWithFuzzyMatchTest,
     MaybeInsertCompoundNodeSubnodesTest, MaybeInsertCompoundNodeIncompleteTest,
     MaybeInsertCompoundNodeDupPrefixTest,
     MaybeInsertCompoundNodeMatchesEmptyPronTest,

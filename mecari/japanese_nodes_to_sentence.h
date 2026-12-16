@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -23,6 +24,7 @@
 #include "absl/strings/str_cat.h"
 #include "gloop/util/status/ret_check.h"
 #include "mecari/corpus.pb.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/text.h"
 
 namespace mecari {
@@ -89,11 +91,19 @@ absl::Status PopulateAnalyzerResult(const Text& text,
       absl::c_copy(subnode.lex_accent_type(),
                    google::protobuf::RepeatedFieldBackInserter(
                        pron_part.mutable_lex_accent_type()));
+      // Keihan-type lexical accents (none from Tokyo-type lexicons).
+      for (const KeihanLexicalAccent keihan : subnode.keihan_lex_accents()) {
+        auto& out = *pron_part.add_keihan_lex_accent();
+        out.set_type(keihan.type);
+        out.set_low_onset(keihan.low_onset);
+      }
       const auto accent =
           use_oracle_accent ? subnode.accent() : subnode.predicted_accent();
       if (accent.has_value()) {
         pron_part.mutable_accent()->set_begin_group(accent->phrase_start);
         pron_part.mutable_accent()->set_type(accent->type);
+        // Keihan-type register (always false for Tokyo-type accents).
+        pron_part.mutable_accent()->set_low_onset(accent->low_onset);
       }
     }
     if (node->has_attribute(NodeT::COMPOUND_NODE)) {

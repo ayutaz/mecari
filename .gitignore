@@ -1,0 +1,14 @@
+# ローカルの秘密情報（vast.ai の API キーなど）
+.env
+.env.*
+!.env.example
+
+# SDD の作業領域（コミットしない）
+.superpowers/
+bazel-*
+MODULE.bazel.lock
+__pycache__/
+*.pyc
+
+# エージェントの作業環境のファイル（製品ではないのでコミットしない）
+.claude/

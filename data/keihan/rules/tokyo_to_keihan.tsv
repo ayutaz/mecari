@@ -1,0 +1,17 @@
+mora_bucket	tokyo_type	label	n	share	source
+1	heiban	H0	2	1.000	majority
+1	atamadaka	H0	0		fallback
+1	nakadaka	H0	0		fallback
+1	odaka	H0	0		fallback
+2	heiban	H0	78	0.744	majority
+2	atamadaka	H1	200	0.700	majority
+2	nakadaka	H1	0		fallback
+2	odaka	H1	50	0.920	majority
+3	heiban	L0	527	0.533	majority
+3	atamadaka	H1	346	0.934	majority
+3	nakadaka	H0	216	0.630	majority
+3	odaka	L2	43	0.419	majority
+4+	heiban	H0	1071	0.824	majority
+4+	atamadaka	H1	50	0.980	majority
+4+	nakadaka	H0	774	0.407	majority
+4+	odaka	H0	5	0.400	majority

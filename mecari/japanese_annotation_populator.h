@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -39,6 +40,7 @@
 #include "mecari/fuzzy_pron/fuzzy_token_to_node_aligner.h"
 #include "mecari/fuzzy_pron/japanese_fuzzy_pron_match.h"
 #include "mecari/japanese_lattice_populator.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/lexicon/japanese_dictionary_tag.h"
 #include "mecari/path_constraint.h"
 #include "mecari/pitch_accent/accent_label.h"
@@ -646,6 +648,13 @@ class JapaneseAnnotationPopulator {
       subnode.set_pron(pron);
       subnode.set_lex_accent_type(
           absl::MakeConstSpan(pron_part.lex_accent_type()));
+      KeihanLexicalAccents keihan;
+      for (const auto& accent : pron_part.keihan_lex_accent()) {
+        if (accent.type() > kMaxKeihanLexicalAccentType) continue;
+        keihan.Add({.low_onset = accent.low_onset(),
+                    .type = static_cast<uint8_t>(accent.type())});
+      }
+      subnode.set_keihan_lex_accents(keihan);
       if (pron_part.has_accent()) {
         if constexpr (std::is_base_of_v<JapaneseSubNodeAccentLabelData,
                                         typename NodeT::value_type>) {
@@ -654,7 +663,8 @@ class JapaneseAnnotationPopulator {
                 lattice_->mutable_allocator()->template New<AccentLabel>();
         }
         subnode.set_oracle_accent(pron_part.accent().begin_group(),
-                                  pron_part.accent().type());
+                                  pron_part.accent().type(),
+                                  pron_part.accent().low_onset());
       }
     }
     return absl::OkStatus();

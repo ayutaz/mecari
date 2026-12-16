@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -109,6 +110,8 @@ EMSCRIPTEN_BINDINGS(MecariWebDemo) {
       .field("hasAccent", &WebDemoPronPart::has_accent)
       .field("phraseStart", &WebDemoPronPart::phrase_start)
       .field("accentType", &WebDemoPronPart::accent_type)
+      .field("lowOnset", &WebDemoPronPart::low_onset)
+      .field("pitch", &WebDemoPronPart::pitch)
       .field("isForeignScript", &WebDemoPronPart::is_foreign_script);
 
   emscripten::register_vector<WebDemoPronPart>("VectorPronPart");
@@ -149,6 +152,8 @@ EMSCRIPTEN_BINDINGS(MecariWebDemo) {
       .property("hasNormalizationChanges",
                 &WebDemoAnalysisResult::has_normalization_changes)
       .property("hasPitchAccent", &WebDemoAnalysisResult::has_pitch_accent)
+      .property("hasKeihanFields", &WebDemoAnalysisResult::has_keihan_fields)
+      .property("twoStageFellBack", &WebDemoAnalysisResult::two_stage_fell_back)
       .property("tokens", &WebDemoAnalysisResult::tokens)
       .property("trailingWhitespace",
                 &WebDemoAnalysisResult::trailing_whitespace)
@@ -227,6 +232,28 @@ EMSCRIPTEN_BINDINGS(MecariWebDemo) {
               return s;
             }
             return engine.Analyze(model_id, raw_input);
+          })
+      .function(
+          "analyzeTwoStage",
+          +[](const MecariWebDemoEngine& engine,
+              const std::string& stage1_model_id,
+              const std::string& stage2_model_id, const std::string& raw_input)
+              -> absl::StatusOr<WebDemoAnalysisResult> {
+            if (absl::Status s = EnsureIcuDataInitialized(); !s.ok()) {
+              return s;
+            }
+            return engine.AnalyzeTwoStage(stage1_model_id, stage2_model_id,
+                                          raw_input);
+          })
+      .function(
+          "analyzeKeihanConverted",
+          +[](const MecariWebDemoEngine& engine, const std::string& model_id,
+              const std::string& raw_input)
+              -> absl::StatusOr<WebDemoAnalysisResult> {
+            if (absl::Status s = EnsureIcuDataInitialized(); !s.ok()) {
+              return s;
+            }
+            return engine.AnalyzeKeihanConverted(model_id, raw_input);
           })
       .function(
           "alignPronunciation",

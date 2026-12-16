@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -35,6 +36,7 @@
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
 #include "absl/types/span.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/lexicon/japanese_dictionary_tag.h"
 #include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/semiotic/japanese_semiotic_type.h"
@@ -163,13 +165,52 @@ class BaseJapaneseSubNode {
   }
   void copy_lex_accent_type_from(const BaseJapaneseSubNode& other) {
     lex_accent_type_ = other.lex_accent_type_;
+    keihan_lex_accents_ = other.keihan_lex_accents_;
+  }
+
+  // Keihan-type (京阪式) lexical accents (from a Keihan-type lexicon), kept
+  // separately from the Tokyo-type `lex_accent_type()`. Empty for Tokyo-type
+  // lexicons.
+  const KeihanLexicalAccents& keihan_lex_accents() const {
+    return keihan_lex_accents_;
+  }
+  void set_keihan_lex_accents(const KeihanLexicalAccents& accents) {
+    keihan_lex_accents_ = accents;
+  }
+
+  // Sets the lexical accents of a compiled-lexicon pron part: values below
+  // `kKeihanLexicalAccentLexiconOffset` are Tokyo-type accent types, the
+  // others are Keihan-type accents.
+  template <typename UInt>
+  void set_lexicon_accents(absl::Span<const UInt> accents) {
+    keihan_lex_accents_ = {};
+    bool has_keihan = false;
+    for (const UInt accent : accents) {
+      has_keihan |= accent >= kKeihanLexicalAccentLexiconOffset;
+    }
+    if (ABSL_PREDICT_TRUE(!has_keihan)) {
+      set_lex_accent_type(accents);
+      return;
+    }
+    absl::InlinedVector<UInt, 4> tokyo, keihan_codes;
+    for (const UInt accent : accents) {
+      if (accent >= kKeihanLexicalAccentLexiconOffset) {
+        keihan_codes.push_back(accent - kKeihanLexicalAccentLexiconOffset);
+      } else {
+        tokyo.push_back(accent);
+      }
+    }
+    set_lex_accent_type(absl::MakeConstSpan(tokyo));
+    keihan_lex_accents_ =
+        KeihanLexicalAccents::FromCodes(absl::MakeConstSpan(keihan_codes));
   }
 
   // For compatibility with accent markup, the concrete class must implement:
   //
   //     // The oracle accent (usually set via markup)
   //     std::optional<Accent> oracle_accent();
-  //     void set_oracle_accent(bool begin_group, std::uint8_t type);
+  //     void set_oracle_accent(bool begin_group, std::uint8_t type,
+  //                            bool low_onset = false);
   //
   //     // Predicted accent, if available.
   //     std::optional<Accent> predicted_accent()
@@ -189,6 +230,7 @@ class BaseJapaneseSubNode {
  private:
   const char* pron_ptr_ = nullptr;
   const char* spelling_ptr_ = nullptr;
+  KeihanLexicalAccents keihan_lex_accents_;
   LexicalAccentTypes lex_accent_type_;
   uint16_t pron_len_ = 0;
   uint16_t spelling_len_ = 0;
@@ -475,8 +517,9 @@ struct JapaneseSubNodeInlineOracleAccentData {
 
   std::optional<JapaneseAccentLabel> accent() const { return oracle_accent(); }
 
-  void set_oracle_accent(bool begin_group, std::uint8_t type) {
-    encoded_oracle_accent = 1 + EncodeAccentLabel(begin_group, type);
+  void set_oracle_accent(bool begin_group, std::uint8_t type,
+                         bool low_onset = false) {
+    encoded_oracle_accent = 1 + EncodeAccentLabel(begin_group, type, low_onset);
   }
 };
 

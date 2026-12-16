@@ -1,0 +1,126 @@
+{
+ "description": "Wiktionary の京阪式アクセントの held-out（読みで分けた 850 語）での語単位の正解率と、評価文 100 文の構造の検査。MODEL_CARD.md の数字の出典。本文は含まない",
+ "heldout": {
+  "source": "data/keihan/wiktionary/split.tsv の heldout 側の読みの pairs.tsv の行（Wiktionary、CC BY-SA 4.0）",
+  "n": 850
+ },
+ "definitions": {
+  "full": "語を 1 行 1 文として解析し、最初の句の式（高起/低起）と核の位置の両方が Wiktionary の上野式ラベルと一致した割合",
+  "register": "最初の句の式（高起/低起）だけが一致した割合",
+  "nucleus": "最初の句の核の位置（0 は核なし）だけが一致した割合",
+  "multi_phrase": "1 語なのに 2 句以上に分かれた語の数（最初の句で採点）",
+  "fallback": "two_stage で 2 段目の出力が使えず変換器に落ちた語の数"
+ },
+ "commands": {
+  "word": "cd tools/keihan/py && uv run python -m keihan_tools.e2_eval word --model <公開モデル> --keihan-mode <mode> [--keihan-model <京阪モデル>] --bin-dir <バイナリ>",
+  "baselines": "cd tools/keihan/py && uv run python -m keihan_tools.e2_eval baselines --model <公開モデル> --bin-dir <参照バイナリ> --dic <B3 の辞書> --converter ../../../data/keihan/rules/converter.json --converter-cpp ../../../data/keihan/rules/converter_cpp.json",
+  "struct": "cd tools/keihan/py && uv run python -m keihan_tools.e2_eval struct --model <公開モデル> --keihan-mode <mode> --bin-dir <バイナリ>"
+ },
+ "systems": {
+  "B0": {
+   "label": "B0（公開モデル + 規則表）",
+   "measured": "E2c baselines",
+   "full": 0.6352941176470588,
+   "register": 0.7647058823529411,
+   "nucleus": 0.7929411764705883,
+   "n": 850
+  },
+  "B0_converter": {
+   "label": "B0′（公開モデル + Python の変換器、品詞と MeCab の特徴あり）",
+   "measured": "E2c baselines",
+   "full": 0.7647058823529411,
+   "register": 0.8152941176470588,
+   "nucleus": 0.8847058823529412,
+   "n": 850
+  },
+  "B0_converter_cpp": {
+   "label": "B0′ の変換器を C++ 互換の変換器に替えたもの（Python）",
+   "measured": "E2c baselines",
+   "full": 0.7611764705882353,
+   "register": 0.8164705882352942,
+   "nucleus": 0.8835294117647059,
+   "n": 850
+  },
+  "teacher_converter": {
+   "label": "教師′（銀ラベルの付け器、変換器のモード）",
+   "measured": "E2c baselines",
+   "full": 0.7541176470588236,
+   "register": 0.8176470588235294,
+   "nucleus": 0.8694117647058823,
+   "n": 850
+  },
+  "converter": {
+   "label": "converter モード（既定、--keihan）",
+   "measured": "e2c word_converter.json",
+   "full": 0.7552941176470588,
+   "register": 0.8094117647058824,
+   "nucleus": 0.8847058823529412,
+   "n": 850,
+   "multi_phrase": 1,
+   "fallback": 0
+  },
+  "two_stage": {
+   "label": "two_stage モード（keihan_e2b_fix1_full_keep.model、予備は変換器）",
+   "measured": "e2c word_two_stage.json",
+   "full": 0.7423529411764705,
+   "register": 0.8294117647058824,
+   "nucleus": 0.851764705882353,
+   "n": 850,
+   "multi_phrase": 6,
+   "fallback": 1
+  },
+  "rules": {
+   "label": "rules モード（B2 の規則表、比較用）",
+   "measured": "e2c word_rules.json",
+   "full": 0.6352941176470588,
+   "register": 0.7552941176470588,
+   "nucleus": 0.8023529411764706,
+   "n": 850,
+   "multi_phrase": 1,
+   "fallback": 0
+  }
+ },
+ "structure_eval_sentences": {
+  "converter": {
+   "n_sentences": 100,
+   "n_phrases": 318,
+   "n_low_phrases": 76,
+   "n_l1": 0,
+   "n_register_inconsistent": 0,
+   "n_pitch_mismatch": 0,
+   "n_fallback": 0
+  },
+  "two_stage": {
+   "n_sentences": 100,
+   "n_phrases": 320,
+   "n_low_phrases": 72,
+   "n_l1": 0,
+   "n_register_inconsistent": 0,
+   "n_pitch_mismatch": 0,
+   "n_fallback": 0
+  },
+  "rules": {
+   "n_sentences": 100,
+   "n_phrases": 318,
+   "n_low_phrases": 75,
+   "n_l1": 0,
+   "n_register_inconsistent": 0,
+   "n_pitch_mismatch": 0,
+   "n_fallback": 0
+  }
+ },
+ "two_stage_model": {
+  "file": "keihan_e2b_fix1_full_keep.model",
+  "sha256": "d488f9947017d760ff31867cba91e3a55b0e20d680ca0ca3b85673ae8fb685f6",
+  "bytes": 51374112,
+  "manifest": "data/keihan/train/e2b_fix1_manifest.json",
+  "training": {
+   "best_accent_epoch": 8,
+   "dev_accent_accuracy": 0.924696,
+   "dev_sentences": 1000,
+   "train_sentences": 54462,
+   "source": "学習の出力 out_e2b_fix1_full_keep.tar.gz の train.log（epoch=8 の後に Updating best weights）と keihan.metrics（test-accent/trainer-best-accuracy 0.924696）。エポックは 0 始まり。作業ディレクトリにあり、コミットしていない"
+  }
+ },
+ "note": "two_stage と rules は E2c の最初の版で 1 回だけ測った（E2c 修正 1 の後は converter だけ測り直し、850 語の出力は同じだった）。held-out は設定の選択には使っていない（training.md、converter.md）。E4 で Release の候補のバイナリ（Linux x86_64）で converter と two_stage を測り直し、850 語の出力が上の記録と同じことを確かめた"
+}

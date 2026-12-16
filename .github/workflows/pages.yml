@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -59,7 +60,8 @@ jobs:
           for f in .nojekyll index.html index.css index_js.js sw.js \
               manifest.webmanifest icon.svg icon-192.png icon-512.png \
               icon-maskable-512.png apple-touch-icon.png \
-              mecari_wasm_wrapper.js mecari_wasm_wrapper.wasm; do
+              mecari_wasm_wrapper.js mecari_wasm_wrapper.wasm \
+              NOTICE.txt LICENSE-DATA.md; do
             test -f "_site_static/${f}"
           done
 

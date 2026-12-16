@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -15,6 +16,7 @@
 import 'subako_nlp/text_lattice/webcomponents/subako_nlp_text_lattice/subako-nlp-text-lattice';
 import './mecari-ruby';
 
+import {renderKeihanPitch} from './keihan_pitch';
 import {MecariRuby} from './mecari-ruby';
 import {
   AlignedPronSpan,
@@ -64,6 +66,11 @@ declare interface WasmPronPart {
   readonly hasAccent: boolean;
   readonly phraseStart: boolean;
   readonly accentType: number;
+  // Keihan-type register of the phrase the part is in (false for Tokyo-type
+  // models).
+  readonly lowOnset: boolean;
+  // H/L per mora for Keihan-type models and accented parts; "" otherwise.
+  readonly pitch: string;
   readonly isForeignScript: boolean;
 }
 
@@ -84,6 +91,10 @@ declare interface WasmAnalysisResult extends EmbindHandle {
   readonly normalizationEdits: WasmIcuEdits;
   readonly hasNormalizationChanges: boolean;
   readonly hasPitchAccent: boolean;
+  // Whether `lowOnset` and `pitch` of the pron parts are filled.
+  readonly hasKeihanFields: boolean;
+  // analyzeTwoStage only: whether the accents were converted by rule.
+  readonly twoStageFellBack: boolean;
   readonly tokens: WasmVector<WasmToken>;
   readonly trailingWhitespace: string;
   readonly latticeJson: string;
@@ -133,6 +144,21 @@ declare interface WasmMecariEngine extends EmbindHandle {
   hasModel(modelId: string): boolean;
   hasPronAligner(): boolean;
   analyze(modelId: string, rawInput: string): WasmStatusOr<WasmAnalysisResult>;
+  // Two-stage Keihan-type analysis (stage 1: Tokyo-type model for tokens and
+  // pronunciations, stage 2: Keihan-type model for accents). Not wired into
+  // the UI (it needs a second model).
+  analyzeTwoStage(
+    stage1ModelId: string,
+    stage2ModelId: string,
+    rawInput: string,
+  ): WasmStatusOr<WasmAnalysisResult>;
+  // Keihan-type analysis in the converter mode: `analyze` with the Tokyo-type
+  // accents of the pitch model converted to Keihan-type ones (the learned
+  // converter in the WASM; no other model). The Keihan toggle uses it.
+  analyzeKeihanConverted(
+    modelId: string,
+    rawInput: string,
+  ): WasmStatusOr<WasmAnalysisResult>;
   alignPronunciation(
     surface: string,
     pronunciation: string,
@@ -211,6 +237,26 @@ const MODELS: readonly ModelSpec[] = [
 ];
 
 const DEFAULT_MODEL_ID = 'mecari_readings';
+
+// Tokyo-type pitch models, which the Keihan toggle (converter mode) works with.
+const KEIHAN_MODEL_IDS: ReadonlySet<string> = new Set([
+  'mecari_readings_pitch',
+  'mecari_prons_pitch',
+]);
+// Model for a `keihan=1` URL without a `model` parameter (the default model
+// has no pitch accents).
+const KEIHAN_DEFAULT_MODEL_ID = 'mecari_prons_pitch';
+
+/** Pron part with the Keihan-type fields (`lowOnset`, `pitch`). */
+interface DemoPronPart extends RubyPronPart {
+  readonly lowOnset: boolean;
+  readonly pitch: string;
+}
+
+/** Token for both `<mecari-ruby>` and `renderKeihanPitch`. */
+interface DemoToken extends RubyToken {
+  readonly pronParts: readonly DemoPronPart[];
+}
 const PRON_ALIGNER_FILENAME = 'mecari_pron_aligner.bin';
 const MODEL_CACHE_NAME = 'mecari-models-v1';
 const HEAD_TIMEOUT_MS = 3000;
@@ -1132,16 +1178,16 @@ function createWasmRubyAlignmentProvider(
   };
 }
 
-function extractJsTokens(vecTokens: WasmVector<WasmToken>): RubyToken[] {
+function extractJsTokens(vecTokens: WasmVector<WasmToken>): DemoToken[] {
   const count = vecTokens.size();
-  const tokens: RubyToken[] = [];
+  const tokens: DemoToken[] = [];
   for (let i = 0; i < count; i++) {
     const rawToken = vecTokens.get(i);
     try {
       const rawParts = rawToken.pronParts;
       try {
         const partsCount = rawParts.size();
-        const pronParts: RubyPronPart[] = [];
+        const pronParts: DemoPronPart[] = [];
         for (let j = 0; j < partsCount; j++) {
           const part = rawParts.get(j);
           pronParts.push({
@@ -1150,6 +1196,8 @@ function extractJsTokens(vecTokens: WasmVector<WasmToken>): RubyToken[] {
             phraseStart: Boolean(part.phraseStart),
             accentType: part.accentType,
             isForeignScript: Boolean(part.isForeignScript),
+            lowOnset: Boolean(part.lowOnset),
+            pitch: part.pitch,
           });
         }
         tokens.push({
@@ -1256,6 +1304,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   const errorBanner = document.getElementById('error-banner') as HTMLElement;
   const rubySection = document.getElementById('ruby-section') as HTMLElement;
   const rubyOutput = document.getElementById('ruby-output') as MecariRuby;
+  const keihanControl = document.getElementById(
+    'keihan-control',
+  ) as HTMLElement;
+  const keihanCheckbox = document.getElementById(
+    'keihan-checkbox',
+  ) as HTMLInputElement;
+  const keihanSection = document.getElementById(
+    'keihan-section',
+  ) as HTMLElement;
+  const keihanOutput = document.getElementById(
+    'keihan-pitch-output',
+  ) as HTMLElement;
   const internalsBar = document.getElementById('internals-bar') as HTMLElement;
   const internalsToggleBtn = document.getElementById(
     'internals-toggle-btn',
@@ -1357,6 +1417,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       formData.get('ruby_he_eq_e') === '1' ||
       formData.get('ruby_wo_eq_o') === '1';
     equivToggleBtn.classList.toggle('has-active-equiv', hasAnyEquiv);
+
+    // The Keihan toggle works with the Tokyo-type pitch models only. A disabled
+    // toggle is off and is left out of the URL (`FormData`).
+    const keihanAvailable = KEIHAN_MODEL_IDS.has(getSelectedModelId(form));
+    keihanCheckbox.disabled = !keihanAvailable;
+    keihanControl.classList.toggle('is-disabled', !keihanAvailable);
 
     const hasInput = inputTextArea.value.length > 0;
     clearInputBtn.classList.toggle('mecari-invisible', !hasInput);
@@ -1482,6 +1548,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       equivalencesExpanded = true;
     },
   );
+  // `populateFormFromUrl` leaves a checkbox alone when its parameter is absent.
+  const syncKeihanFromUrl = (): void => {
+    const params = new URLSearchParams(window.location.search);
+    const value = params.get('keihan');
+    keihanCheckbox.checked = value === '1' || value === 'true';
+    if (keihanCheckbox.checked && !params.has('model')) {
+      setSelectedModelId(form, KEIHAN_DEFAULT_MODEL_ID);
+    }
+  };
+  syncKeihanFromUrl();
   showInternals = initialUrlState.showInternals;
   setSelectedModelId(form, getSelectedModelId(form));
   updateToolbarControlsState();
@@ -1676,6 +1752,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     internalsDomDirty = false;
     rubyOutput.clear();
     rubySection.classList.add('mecari-hidden');
+    keihanOutput.replaceChildren();
+    keihanSection.classList.add('mecari-hidden');
     internalsBar.classList.add('mecari-hidden');
     internalsPanel.classList.add('mecari-hidden');
     normalizationOutput.replaceChildren();
@@ -1837,7 +1915,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      const statusOrRes = engine.analyze(selectedModel.id, rawInput);
+      // Keihan toggle: the converter mode (one analysis, no other model).
+      const useKeihan = !keihanCheckbox.disabled && keihanCheckbox.checked;
+      const statusOrRes = useKeihan
+        ? engine.analyzeKeihanConverted(selectedModel.id, rawInput)
+        : engine.analyze(selectedModel.id, rawInput);
       try {
         if (!statusOrRes.ok) {
           const status = statusOrRes.status;
@@ -1861,10 +1943,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           const latticeJson = analysisResult.latticeJson;
           const accentLatticeJson = analysisResult.accentLatticeJson;
 
-          setPitchControlVisibility(hasPitchAccent);
+          // Keihan-type analysis: the ruby shows plain kana (its Tokyo-type
+          // marks would drop the low-onset `^L`); the pitch is in the card.
+          const rubyHasPitchAccent = hasPitchAccent && !useKeihan;
+          setPitchControlVisibility(rubyHasPitchAccent);
 
+          const hasKeihanFields = Boolean(analysisResult.hasKeihanFields);
           const vecTokens = analysisResult.tokens;
-          let tokens: RubyToken[] = [];
+          let tokens: DemoToken[] = [];
           try {
             tokens = extractJsTokens(vecTokens);
           } finally {
@@ -1890,7 +1976,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               showSemioticsCheckbox.checked,
               fineAlignCheckbox.checked,
               showPitchCheckbox.checked,
-              hasPitchAccent,
+              rubyHasPitchAccent,
             );
             rubyOutput.render(
               tokens,
@@ -1899,6 +1985,20 @@ document.addEventListener('DOMContentLoaded', async () => {
               trailingWhitespace,
             );
             rubySection.classList.remove('mecari-hidden');
+
+            // Section 2 (Keihan-type analysis only): H/L per mora in colour.
+            if (hasKeihanFields) {
+              const provider = alignmentProvider;
+              renderKeihanPitch(
+                tokens,
+                (pron) => provider.splitIntoMorasForRuby(pron),
+                keihanOutput,
+              );
+              keihanSection.classList.remove('mecari-hidden');
+            } else {
+              keihanOutput.replaceChildren();
+              keihanSection.classList.add('mecari-hidden');
+            }
 
             if (hasNormalizationChanges && edits !== null) {
               const extracted = extractNormalizationEditSpans(edits, showError);
@@ -2102,6 +2202,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           equivalencesExpanded = true;
         },
       );
+      syncKeihanFromUrl();
       showInternals = poppedState.showInternals;
       setSelectedModelId(form, getSelectedModelId(form));
       updateToolbarControlsState();

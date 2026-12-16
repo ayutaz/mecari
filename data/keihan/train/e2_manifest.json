@@ -1,0 +1,53 @@
+{
+  "counts": {
+    "codex": 5212,
+    "cpjd": 250,
+    "wikipedia": 50000
+  },
+  "total": 55462,
+  "claude_records": 0,
+  "licenses": {
+    "codex": "generated",
+    "cpjd": "CC BY-SA 4.0",
+    "wikipedia": "CC BY-SA 4.0 (Wikipedia)"
+  },
+  "dropped": {
+    "eval_overlap": {},
+    "duplicate": {},
+    "l1_label": {}
+  },
+  "splits": {
+    "train": {
+      "codex": 5130,
+      "cpjd": 244,
+      "wikipedia": 49088
+    },
+    "dev": {
+      "codex": 82,
+      "cpjd": 6,
+      "wikipedia": 912
+    },
+    "train_step2": {
+      "codex": 946,
+      "cpjd": 37,
+      "wikipedia": 9017
+    }
+  },
+  "files": {
+    "train.mcorpus": {
+      "lines": 54462,
+      "sha256": "c2ff7561d197571608dfddb31252d990038db5fbbb4fecda6ca2f28c30e6a30e"
+    },
+    "dev.mcorpus": {
+      "lines": 1000,
+      "sha256": "6b9aaf4dcb00a531fdd74069dae7e362906018e53b9f44f5dce2fc8da79a2f49"
+    },
+    "train_step2.mcorpus": {
+      "lines": 10000,
+      "sha256": "861521f0ed5aaa06d0f2ccd5ffc057c47f474e349abc5a6b544030b1afa9280c"
+    }
+  },
+  "seed": 20261216,
+  "eval_overlap_chars": 10,
+  "n_eval_sentences": 100
+}

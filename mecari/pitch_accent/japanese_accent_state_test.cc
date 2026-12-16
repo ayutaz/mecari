@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -118,6 +119,129 @@ TEST(JapaneseAccentStateTest, FormatDescription) {
   EXPECT_EQ(JapaneseAccentState(true, 0).FormatDescription(), "^0");
   EXPECT_EQ(JapaneseAccentState(true, 1).FormatDescription(), "^1");
   EXPECT_EQ(JapaneseAccentState(true, 2).FormatDescription(), "^2");
+
+  // Low-onset (Keihan 低起式) states carry an "L" marker.
+  EXPECT_EQ(JapaneseAccentState(true, 2, false, true).FormatDescription(),
+            "^L2");
+  EXPECT_EQ(JapaneseAccentState(false, 0, false, true).FormatDescription(),
+            "L0");
+}
+
+TEST(JapaneseAccentStateTest, TokyoIdsUnchanged) {
+  EXPECT_EQ(JapaneseAccentState(false, 0, false).id(), 0);
+  EXPECT_EQ(JapaneseAccentState(true, 3, false).id(), 7);
+  EXPECT_EQ(JapaneseAccentState::AfterDownPitch().id(), 64);
+  EXPECT_EQ(JapaneseAccentState::Null().id(), 255);
+}
+
+// Feature-key IDs of all high-onset (Tokyo) states keep the original
+// `(type << 1) | phrase_start` encoding, and the explicit-ID constructor still
+// accepts them.
+TEST(JapaneseAccentStateTest, TokyoIdsUnchangedForAllTypes) {
+  for (int type = 0; type <= 31; ++type) {
+    for (bool ps : {false, true}) {
+      const JapaneseAccentState s(ps, type, false);
+      EXPECT_EQ(s.id(), (type << 1) | ps) << "type=" << type << " ps=" << ps;
+      EXPECT_FALSE(s.low_onset());
+      EXPECT_EQ(JapaneseAccentState(s.id()), s);
+    }
+  }
+}
+
+TEST(JapaneseAccentStateTest, LowOnsetIds) {
+  const JapaneseAccentState s(true, 2, false, /*low_onset=*/true);
+  EXPECT_TRUE(s.low_onset());
+  EXPECT_EQ(s.id(), 0x80 | (2 << 1) | 1);               // 133
+  EXPECT_EQ(s.dense_index(), (2 << 2) | (1 << 1) | 1);  // 11
+}
+
+TEST(JapaneseAccentStateTest, LowOnsetRoundTrip) {
+  for (int type = 0; type <= 31; ++type) {
+    for (bool ps : {false, true}) {
+      for (bool low : {false, true}) {
+        const JapaneseAccentState s(ps, type, false, low);
+        EXPECT_TRUE(s.is_regular());
+        EXPECT_EQ(s.phrase_start(), ps);
+        EXPECT_EQ(s.type(), type);
+        EXPECT_EQ(s.low_onset(), low);
+        EXPECT_EQ(s.id(), (low ? 0x80 : 0) | (type << 1) | ps);
+        EXPECT_EQ(s.dense_index(), EncodeAccentLabel(ps, type, low));
+        EXPECT_EQ(JapaneseAccentState(s.id()), s);
+      }
+    }
+  }
+}
+
+TEST(JapaneseAccentStateTest, SpecialStatesHaveNoRegister) {
+  // After the nucleus the register no longer matters: a low-onset
+  // continuation after the down-pitch is the single `AfterDownPitch()` state.
+  EXPECT_EQ(JapaneseAccentState(false, 0, /*is_after_down_pitch=*/true,
+                                /*low_onset=*/true),
+            JapaneseAccentState::AfterDownPitch());
+  EXPECT_FALSE(JapaneseAccentState::AfterDownPitch().low_onset());
+  EXPECT_FALSE(JapaneseAccentState::Null().low_onset());
+  EXPECT_EQ(JapaneseAccentState(JapaneseAccentLabel{true, 2, true}),
+            JapaneseAccentState(true, 2, false, true));
+}
+
+TEST(JapaneseAccentStateTest, RegisterMustMatchBeforeNucleus) {
+  // A low-onset phrase head without a nucleus (^L0): the continuation of the
+  // same phrase must keep the register until the nucleus.
+  const JapaneseAccentState low_head(true, 0, false, true);
+  EXPECT_FALSE(
+      low_head.CanTransitionTo(JapaneseAccentState(false, 2, false, false)));
+  EXPECT_TRUE(
+      low_head.CanTransitionTo(JapaneseAccentState(false, 2, false, true)));
+  EXPECT_TRUE(
+      low_head.CanTransitionTo(JapaneseAccentState(false, 0, false, true)));
+  EXPECT_FALSE(
+      low_head.CanTransitionTo(JapaneseAccentState(false, 0, false, false)));
+
+  const JapaneseAccentState high_head(true, 0, false, false);
+  EXPECT_TRUE(
+      high_head.CanTransitionTo(JapaneseAccentState(false, 2, false, false)));
+  EXPECT_FALSE(
+      high_head.CanTransitionTo(JapaneseAccentState(false, 2, false, true)));
+
+  // A low-onset head that already has its nucleus (^L2): like in Tokyo, only
+  // `AfterDownPitch()` may continue the phrase, whatever the register.
+  const JapaneseAccentState low_head_with_nucleus(true, 2, false, true);
+  EXPECT_FALSE(low_head_with_nucleus.CanTransitionTo(
+      JapaneseAccentState(false, 2, false, false)));
+  EXPECT_FALSE(low_head_with_nucleus.CanTransitionTo(
+      JapaneseAccentState(false, 2, false, true)));
+  EXPECT_TRUE(low_head_with_nucleus.CanTransitionTo(
+      JapaneseAccentState::AfterDownPitch()));
+
+  // A new phrase of either register may always start.
+  for (JapaneseAccentState prev : {low_head, high_head, low_head_with_nucleus,
+                                   JapaneseAccentState::AfterDownPitch()}) {
+    EXPECT_TRUE(
+        prev.CanTransitionTo(JapaneseAccentState(true, 0, false, true)));
+    EXPECT_TRUE(
+        prev.CanTransitionTo(JapaneseAccentState(true, 3, false, false)));
+  }
+}
+
+TEST(JapaneseAccentStateTest, StateCount) {
+  EXPECT_EQ(NumRegularStatesForMoraCount(3), 16);
+  EXPECT_EQ(JapaneseAccentState::NumRegularStatesForMoraCount(3), 16);
+}
+
+TEST(JapaneseAccentStateTest, FromDenseIndexIsInverseOfDenseIndex) {
+  static_assert(
+      JapaneseAccentState::FromDenseIndex(EncodeAccentLabel(true, 2, true))
+          .id() == (0x80 | (2 << 1) | 1));
+  static_assert(JapaneseAccentState::AfterDownPitch().dense_index() == 128);
+  static_assert(JapaneseAccentState::Null().dense_index() == 255);
+  for (size_t i = 0; i < JapaneseAccentState::NumRegularStatesForMoraCount(
+                             JapaneseAccentState::kMaxRepresentableMoraCount);
+       ++i) {
+    const JapaneseAccentState s = JapaneseAccentState::FromDenseIndex(i);
+    EXPECT_TRUE(s.is_regular()) << i;
+    EXPECT_EQ(static_cast<size_t>(s.dense_index()), i);
+    EXPECT_EQ(s, JapaneseAccentState(DecodeAccentLabel(i))) << i;
+  }
 }
 
 }  // namespace

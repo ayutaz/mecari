@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -53,7 +54,8 @@ def genrule_japanese_linear_model(
         ja_accent_optimizer_arow_fobos_r = "1.0",
         ja_accent_optimizer_arow_fobos_c = "0.01",
         ja_accent_margin_bonus = "0.25",
-        train_accent = True):
+        train_accent = True,
+        ja_accent_system = None):
     """Trains a linear path + accent mecari model.
 
     Learns the segmentation, pronunciation, and pitch accents of the training data.
@@ -70,6 +72,8 @@ def genrule_japanese_linear_model(
         ja_accent_optimizer_arow_fobos_c: Pitch accents: parameter c for FOBOS+AROW
         ja_accent_margin_bonus: Pitch accents: margin bonus for structured SVM
         train_accent: If false, trains a pron-only linear model instead
+        ja_accent_system: Pitch accents: "tokyo" or "keihan". None keeps the
+            trainer's default (Tokyo-type).
     """
     tool = "//mecari:mecari_train_main"
     feature_extractor_config = "//mecari:japanese_feature_extractor_config.textproto"
@@ -95,6 +99,8 @@ def genrule_japanese_linear_model(
             args.append("--ja_accent_optimizer_arow_fobos_c=" + ja_accent_optimizer_arow_fobos_c)
         if ja_accent_margin_bonus:
             args.append("--ja_accent_margin_bonus=" + ja_accent_margin_bonus)
+        if ja_accent_system:
+            args.append("--ja_accent_system=" + ja_accent_system)
 
     native.genrule(
         name = name,

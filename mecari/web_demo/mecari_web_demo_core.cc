@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -40,6 +41,7 @@
 #include "flatbuffers/verifier.h"
 #include "lzma.h"
 #include "mecari/analyzer_diagnostics.h"
+#include "mecari/corpus.pb.h"
 #include "mecari/input_normalization.h"
 #include "mecari/japanese_analyzer_linear_pron_only_resources.h"
 #include "mecari/japanese_analyzer_linear_resources.h"
@@ -52,7 +54,10 @@
 #include "mecari/japanese_moras.h"
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/japanese_node_mecari_pron_only.h"
+#include "mecari/japanese_nodes_to_sentence.h"
 #include "mecari/japanese_util.h"
+#include "mecari/keihan/pitch_pattern.h"
+#include "mecari/keihan/two_stage_analyzer.h"
 #include "mecari/lattice_viz.h"
 #include "mecari/output_annotation/non_trivial_spans.h"
 #include "mecari/pitch_accent/accent_trellis_viz.h"
@@ -206,6 +211,7 @@ void AppendSubnodePronParts(const NodeT& node,
         part.has_accent = true;
         part.phrase_start = accent->phrase_start;
         part.accent_type = accent->type;
+        part.low_onset = accent->low_onset;
       }
     }
     out_parts.push_back(std::move(part));
@@ -361,6 +367,31 @@ absl::Status ValidateAccentScorerData(
 }
 
 }  // namespace
+
+absl::Status PopulateKeihanPitch(std::vector<WebDemoToken>& tokens) {
+  std::vector<KeihanPitchPart> parts;
+  for (const WebDemoToken& token : tokens) {
+    for (const WebDemoPronPart& part : token.pron_parts) {
+      parts.push_back(
+          {.mora_count = static_cast<int>(LengthInMora(part.pronunciation)),
+           .has_accent = part.has_accent,
+           .phrase_start = part.phrase_start,
+           .low_onset = part.low_onset,
+           .type = part.accent_type});
+    }
+  }
+  ABSL_ASSIGN_OR_RETURN(const std::vector<KeihanPartPitch> pitches,
+                        KeihanPhrasePitches(parts));
+  size_t i = 0;
+  for (WebDemoToken& token : tokens) {
+    for (WebDemoPronPart& part : token.pron_parts) {
+      part.low_onset = pitches[i].low_onset;
+      part.pitch = pitches[i].pitch;
+      ++i;
+    }
+  }
+  return absl::OkStatus();
+}
 
 absl::StatusOr<WebDemoExtractedTokens> ExtractTokensFromMecariLattice(
     absl::string_view raw_input, absl::string_view normalized_text,
@@ -633,6 +664,12 @@ bool MecariWebDemoEngine::HasModel(absl::string_view model_id) const {
 
 absl::StatusOr<WebDemoAnalysisResult> MecariWebDemoEngine::Analyze(
     absl::string_view model_id, absl::string_view raw_input) const {
+  return AnalyzeImpl(model_id, raw_input, /*sentence=*/nullptr);
+}
+
+absl::StatusOr<WebDemoAnalysisResult> MecariWebDemoEngine::AnalyzeImpl(
+    absl::string_view model_id, absl::string_view raw_input,
+    AnnotatedSentence* sentence) const {
   const auto it = models_.find(model_id);
   if (it == models_.end()) {
     return absl::NotFoundError(absl::StrCat("Model is not loaded: ", model_id));
@@ -673,6 +710,10 @@ absl::StatusOr<WebDemoAnalysisResult> MecariWebDemoEngine::Analyze(
                 analyzer.Analyze(lattice_input, &lattice, &diagnostics));
             ABSL_RETURN_IF_ERROR(
                 analyzer.PredictAccents(&lattice, best_path, &diagnostics));
+            if (sentence != nullptr) {
+              ABSL_RETURN_IF_ERROR(
+                  PopulateAnalyzerResult(lattice.text(), best_path, sentence));
+            }
             ABSL_ASSIGN_OR_RETURN(
                 WebDemoExtractedTokens extracted,
                 (ExtractTokens<JapaneseNodeMecari,
@@ -683,6 +724,12 @@ absl::StatusOr<WebDemoAnalysisResult> MecariWebDemoEngine::Analyze(
             result.tokens = std::move(extracted.tokens);
             result.trailing_whitespace =
                 std::move(extracted.trailing_whitespace);
+            result.has_keihan_fields =
+                analyzer.accent_feature_extractor()->accent_system() ==
+                AccentSystem::kKeihan;
+            if (result.has_keihan_fields) {
+              ABSL_RETURN_IF_ERROR(PopulateKeihanPitch(result.tokens));
+            }
             result.lattice_json =
                 LatticeToVizJson(lattice, absl::MakeConstSpan(best_path));
             ABSL_ASSIGN_OR_RETURN(
@@ -713,6 +760,115 @@ absl::StatusOr<WebDemoAnalysisResult> MecariWebDemoEngine::Analyze(
       },
       loaded_analyzer));
 
+  return result;
+}
+
+namespace {
+
+// Copies the accents of `sentence` (stage 1's tokens and pronunciations with
+// Keihan-type accents) onto the accented pron parts of `tokens`, in order, and
+// fills the Keihan-type fields. `what` names the analysis in errors.
+absl::Status CopyKeihanAccents(const AnnotatedSentence& sentence,
+                               absl::string_view what,
+                               std::vector<WebDemoToken>& tokens) {
+  std::vector<const Token::PronPart*> accented;
+  for (const Token& token : sentence.tokens()) {
+    for (const Token::PronPart& part : token.pron_parts()) {
+      if (part.has_accent()) accented.push_back(&part);
+    }
+  }
+  size_t i = 0;
+  for (WebDemoToken& token : tokens) {
+    for (WebDemoPronPart& part : token.pron_parts) {
+      if (!part.has_accent) continue;
+      if (i >= accented.size() || accented[i]->pron() != part.pronunciation) {
+        return absl::InternalError(absl::StrCat(
+            what, " result does not match stage 1 at accented part ", i, ": ",
+            part.pronunciation));
+      }
+      const Token::PronPart::Accent& accent = accented[i]->accent();
+      part.phrase_start = accent.begin_group();
+      part.accent_type = static_cast<uint8_t>(accent.type());
+      part.low_onset = accent.low_onset();
+      ++i;
+    }
+  }
+  if (i != accented.size()) {
+    return absl::InternalError(
+        absl::StrCat(what, " result has ", accented.size(),
+                     " accented parts, stage 1 has ", i));
+  }
+  return PopulateKeihanPitch(tokens);
+}
+
+}  // namespace
+
+absl::StatusOr<const MecariWebDemoEngine::LinearAnalyzer*>
+MecariWebDemoEngine::FindPitchAccentAnalyzer(absl::string_view model_id,
+                                             absl::string_view what) const {
+  const auto it = models_.find(model_id);
+  if (it == models_.end()) {
+    return absl::NotFoundError(absl::StrCat("Model is not loaded: ", model_id));
+  }
+  const LinearAnalyzer* analyzer =
+      std::get_if<LinearAnalyzer>(&it->second->analyzer);
+  if (analyzer == nullptr) {
+    return absl::InvalidArgumentError(
+        absl::StrCat(what, " needs pitch-accent models: ", model_id));
+  }
+  return analyzer;
+}
+
+absl::StatusOr<WebDemoAnalysisResult> MecariWebDemoEngine::AnalyzeTwoStage(
+    absl::string_view stage1_model_id, absl::string_view stage2_model_id,
+    absl::string_view raw_input) const {
+  ABSL_ASSIGN_OR_RETURN(
+      const LinearAnalyzer* const stage1,
+      FindPitchAccentAnalyzer(stage1_model_id, "Two-stage analysis"));
+  ABSL_ASSIGN_OR_RETURN(
+      const LinearAnalyzer* const stage2,
+      FindPitchAccentAnalyzer(stage2_model_id, "Two-stage analysis"));
+  ABSL_RETURN_IF_ERROR(ValidateTwoStageModels(*stage1, *stage2));
+
+  // Stage 1 as in `Analyze`, analyzed once: the tokens, their offsets, the
+  // lattices and stage 2's input.
+  AnnotatedSentence first;
+  ABSL_ASSIGN_OR_RETURN(WebDemoAnalysisResult result,
+                        AnalyzeImpl(stage1_model_id, raw_input, &first));
+  result.has_keihan_fields = true;
+  if (mecari_util::StripTrailingWhitespace(result.normalized_text).empty()) {
+    return result;
+  }
+
+  // `first` is of the already normalized text.
+  const TwoStageResult two_stage = mecari::AnalyzeStage2(
+      first, *stage2, TwoStageOptions{.normalize_input = false});
+  result.two_stage_fell_back = two_stage.fell_back;
+  ABSL_RETURN_IF_ERROR(
+      CopyKeihanAccents(two_stage.sentence, "Two-stage", result.tokens));
+  return result;
+}
+
+absl::StatusOr<WebDemoAnalysisResult>
+MecariWebDemoEngine::AnalyzeKeihanConverted(absl::string_view model_id,
+                                            absl::string_view raw_input) const {
+  ABSL_ASSIGN_OR_RETURN(const LinearAnalyzer* const analyzer,
+                        FindPitchAccentAnalyzer(model_id, "Keihan conversion"));
+  ABSL_RETURN_IF_ERROR(ValidateStage1Model(*analyzer, "Keihan conversion"));
+
+  AnnotatedSentence sentence;
+  ABSL_ASSIGN_OR_RETURN(WebDemoAnalysisResult result,
+                        AnalyzeImpl(model_id, raw_input, &sentence));
+  result.has_keihan_fields = true;
+  if (mecari_util::StripTrailingWhitespace(result.normalized_text).empty()) {
+    return result;
+  }
+
+  // As `mecari::AnalyzeConverted` with the learned converter (the converter
+  // mode), on the sentence `AnalyzeImpl` analyzed.
+  ConvertAccentsToKeihan(&sentence, KeihanConversion::kLearnedConverter);
+  ABSL_RETURN_IF_ERROR(
+      CopyKeihanAccents(sentence, "Keihan conversion", result.tokens));
   return result;
 }
 

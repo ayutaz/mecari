@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -19,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/log/check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/strings/str_cat.h"
@@ -32,11 +34,14 @@
 #include "mecari/base_japanese_analyzer.h"
 #include "mecari/japanese_lattice_mecari.h"
 #include "mecari/japanese_lattice_populator_resources.h"
+#include "mecari/japanese_moras.h"
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/pitch_accent/accent_label.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_config.lite.fbs.h"
 #include "mecari/pitch_accent/japanese_accent_label.h"
+#include "mecari/pitch_accent/japanese_accent_state.h"
+#include "mecari/pitch_accent/japanese_allowed_accent_labels.h"
 #include "protobuf-matchers/protocol-buffer-matchers.h"
 #include "subako_nlp/structured_perceptron/feature.h"
 #include "subako_nlp/structured_perceptron/feature_indexer.h"
@@ -48,6 +53,7 @@ namespace {
 
 using ::subako_nlp::FeatureIndexerHashFunction;
 using ::subako_nlp::MutableFeatureIndexer;
+using ::testing::UnorderedElementsAreArray;
 
 using Node = JapaneseNodeMecari;
 using SubNode = JapaneseNodeMecari::value_type;
@@ -76,17 +82,21 @@ class TestableLinearAccentScorer
   }
 };
 
-// Allocates an AccentLabel with `2*(num_moras+1)` feature vectors, all
-// allowed (non-null sentinel).
+// Allocates an AccentLabel with `NumRegularStatesForMoraCount(num_moras)`
+// feature vectors; high-onset ones are allowed (non-null sentinel).
 void SetupAccentLabel(AccentLabel* label, int num_moras, Lattice* lattice) {
   auto& fvs = *label->mutable_feature_vectors();
-  fvs.resize(2 * (num_moras + 1));
-  for (auto& fv : fvs) {
-    fv = AllowedSentinelSpan();
+  fvs.resize(NumRegularStatesForMoraCount(num_moras));
+  for (size_t i = 0; i < fvs.size(); ++i) {
+    // As for Tokyo-type models, only high-onset candidates are allowed.
+    fvs[i] = DecodeAccentLowOnset(i)
+                 ? absl::Span<subako_nlp::IndexedFloatFeature>()
+                 : AllowedSentinelSpan();
   }
   if (lattice->is_debug()) {
     auto* debug = label->allocate_debug();
-    debug->debug_feature_vectors.resize(2 * (num_moras + 1));
+    debug->debug_feature_vectors.resize(
+        NumRegularStatesForMoraCount(num_moras));
   }
 }
 
@@ -291,7 +301,8 @@ TEST(PredictEachAccentWithMarkovTest, RespectsOracleAccentConstraints) {
   SetupAccentLabel(&label1, /*num_moras=*/1, &lattice);
 
   subako_nlp::IndexedFloatFeature f0[1] = {{em0_id, 1.0f}};
-  label0.set_feature_vector(3, absl::MakeSpan(f0));
+  label0.set_feature_vector(EncodeAccentLabel(/*phrase_start=*/true, 1),
+                            absl::MakeSpan(f0));
 
   // Constrain node0 to ^0 (begin_group=true, type=0) and node1 to >1
   // (begin_group=false, type=1).
@@ -353,6 +364,178 @@ TEST(PredictEachAccentWithMarkovTest,
   // and accent() reflects the valid predicted accent.
   EXPECT_EQ(node1.subnodes[0].accent(),
             (JapaneseAccentLabel{.phrase_start = true, .type = 1}));
+}
+
+// Like `SetupAccentLabel`, but every candidate (including low onset) is
+// allowed.
+void SetupAccentLabelWithAllRegisters(AccentLabel* label, int num_moras) {
+  auto& fvs = *label->mutable_feature_vectors();
+  fvs.resize(NumRegularStatesForMoraCount(num_moras));
+  for (size_t i = 0; i < fvs.size(); ++i) fvs[i] = AllowedSentinelSpan();
+}
+
+flatbuffers::FlatBufferBuilder MakeFeatureExtractorConfigFor(
+    AccentSystem accent_system) {
+  flatbuffers::FlatBufferBuilder fbb;
+  fbb.Finish(CreateJapaneseAccentFeatureExtractorConfig(
+      fbb, JapaneseAccentFeatureExtractor::kLatestVersion,
+      static_cast<uint32_t>(accent_system)));
+  return fbb;
+}
+
+// Returns the states of trellis column `column`.
+template <typename TrellisT>
+std::vector<JapaneseAccentState> ColumnStates(const TrellisT& trellis,
+                                              size_t column) {
+  std::vector<JapaneseAccentState> states;
+  const auto& col = trellis.columns[column];
+  for (int i = 0; i < col.size; ++i) {
+    states.push_back(trellis.states[col.offset + i].state);
+  }
+  return states;
+}
+
+// With every candidate allowed, the column of a subnode with M moras has all
+// `4 * (M + 1)` regular states (each register once) plus `AfterDownPitch()`.
+TEST(BuildAccentViterbiTrellisTest, ColumnHasEveryRegisterStateOnce) {
+  const MutableFeatureIndexer feature_indexer{
+      FeatureIndexerHashFunction::XXHASH32};
+  const auto config_fbb = MakeFeatureExtractorConfigFor(AccentSystem::kKeihan);
+  TestableLinearAccentScorer scorer =
+      MakeScorer(&feature_indexer,
+                 flatbuffers::GetRoot<JapaneseAccentFeatureExtractorConfig>(
+                     config_fbb.GetBufferPointer()));
+
+  constexpr int kMoras = 2;
+  AccentLabel label0, label1;
+  SetupAccentLabelWithAllRegisters(&label0, /*num_moras=*/1);
+  SetupAccentLabelWithAllRegisters(&label1, kMoras);
+  Node node0("A"), node1("B");
+  AppendLabeledSubNode(&node0, &label0, "あ");
+  AppendLabeledSubNode(&node1, &label1, "あめ");
+  std::vector<Node*> nodes = {&node0, &node1};
+
+  ABSL_ASSERT_OK_AND_ASSIGN(
+      const auto trellis,
+      BuildAccentViterbiTrellis(absl::MakeSpan(nodes),
+                                scorer.accent_feature_extractor()));
+  ASSERT_EQ(trellis.columns_size, 2);
+  const std::vector<JapaneseAccentState> states = ColumnStates(trellis, 1);
+  EXPECT_EQ(static_cast<int>(states.size()),
+            NumRegularStatesForMoraCount(kMoras) + 1);
+
+  std::vector<JapaneseAccentState> expected = {
+      JapaneseAccentState::AfterDownPitch()};
+  for (int i = 0; i < NumRegularStatesForMoraCount(kMoras); ++i) {
+    expected.push_back(JapaneseAccentState(DecodeAccentLabel(i)));
+  }
+  EXPECT_THAT(states, UnorderedElementsAreArray(expected));
+}
+
+// Column sizes produced by the analyzer for [あ][あめ] (the second subnode has
+// M = 2 moras) when the candidates come from `InitFeatureVectors`.
+int SecondColumnSize(AccentSystem accent_system) {
+  const MutableFeatureIndexer feature_indexer{
+      FeatureIndexerHashFunction::XXHASH32};
+  const auto config_fbb = MakeFeatureExtractorConfigFor(accent_system);
+  TestableLinearAccentScorer scorer =
+      MakeScorer(&feature_indexer,
+                 flatbuffers::GetRoot<JapaneseAccentFeatureExtractorConfig>(
+                     config_fbb.GetBufferPointer()));
+  Lattice lattice;
+  CHECK_OK(lattice.SetText("あめ"));
+  Node node0("A"), node1("B");
+  AppendLabeledSubNode(&node0, /*label=*/nullptr, "あ");
+  AppendLabeledSubNode(&node1, /*label=*/nullptr, "あめ");
+  for (Node* node : {&node0, &node1}) {
+    SubNode& subnode = node->subnodes[0];
+    CHECK_OK(JapaneseAccentFeatureExtractor::InitFeatureVectors(
+        SplitIntoMoras(subnode.pron()), JapaneseAccentPhraseBeginRule::kAny,
+        &lattice, &subnode,
+        scorer.accent_feature_extractor()->accent_system()));
+  }
+  std::vector<Node*> nodes = {&node0, &node1};
+  auto trellis = BuildAccentViterbiTrellis(absl::MakeSpan(nodes),
+                                           scorer.accent_feature_extractor());
+  CHECK_OK(trellis.status());
+  CHECK_EQ(trellis->columns_size, 2);
+  return static_cast<int>(ColumnStates(*trellis, 1).size());
+}
+
+TEST(BuildAccentViterbiTrellisTest, ColumnSizeByAccentSystem) {
+  constexpr int kMoras = 2;
+  // Tokyo: the same states as before low-onset candidates existed:
+  // 2 * (M + 1) regular states plus AfterDownPitch.
+  EXPECT_EQ(SecondColumnSize(AccentSystem::kTokyo), 2 * (kMoras + 1) + 1);
+  // Keihan: 4 * (M + 1) + 1, minus the phrase-initial L1 (^L1), which does
+  // not exist.
+  EXPECT_EQ(SecondColumnSize(AccentSystem::kKeihan),
+            NumRegularStatesForMoraCount(kMoras) + 1 - 1);
+}
+
+TEST(PredictEachAccentWithMarkovTest, KeepsLowOnsetRegister) {
+  const MutableFeatureIndexer feature_indexer{
+      FeatureIndexerHashFunction::XXHASH32};
+  const auto config_fbb = MakeFeatureExtractorConfigFor(AccentSystem::kKeihan);
+  TestableLinearAccentScorer scorer =
+      MakeScorer(&feature_indexer,
+                 flatbuffers::GetRoot<JapaneseAccentFeatureExtractorConfig>(
+                     config_fbb.GetBufferPointer()));
+  Lattice lattice;
+  ABSL_ASSERT_OK(lattice.SetText("ABC"));
+
+  // ^Lそ >Lら! >を : 空を (L2 + particle).
+  AccentLabel label0, label1, label2;
+  SetupAccentLabelWithAllRegisters(&label0, 1);
+  SetupAccentLabelWithAllRegisters(&label1, 1);
+  SetupAccentLabelWithAllRegisters(&label2, 1);
+  label0.set_oracle_accent(/*begin_group=*/true, /*type=*/0, /*low=*/true);
+  label1.set_oracle_accent(/*begin_group=*/false, /*type=*/1, /*low=*/true);
+  label2.set_oracle_accent(/*begin_group=*/false, /*type=*/0);
+  Node node0("A"), node1("B"), node2("C");
+  AppendLabeledSubNode(&node0, &label0, "そ");
+  AppendLabeledSubNode(&node1, &label1, "ら");
+  AppendLabeledSubNode(&node2, &label2, "を");
+  std::vector<Node*> nodes = {&node0, &node1, &node2};
+
+  ABSL_ASSERT_OK(scorer.CallPredictEachAccentWithMarkov(&lattice, nodes));
+  EXPECT_EQ(node0.subnodes[0].accent(),
+            (JapaneseAccentLabel{true, 0, /*low_onset=*/true}));
+  EXPECT_EQ(node1.subnodes[0].accent(),
+            (JapaneseAccentLabel{false, 1, /*low_onset=*/true}));
+  EXPECT_EQ(node2.subnodes[0].accent(), (JapaneseAccentLabel{false, 0}));
+}
+
+// The register of a low-onset phrase start is carried to its continuation
+// across subnodes without an accent label (the transition is checked against
+// the previous labeled state, not `Null()`).
+TEST(PredictEachAccentWithMarkovTest, LowOnsetContinuationAcrossNullSubnode) {
+  const MutableFeatureIndexer feature_indexer{
+      FeatureIndexerHashFunction::XXHASH32};
+  const auto config_fbb = MakeFeatureExtractorConfigFor(AccentSystem::kKeihan);
+  TestableLinearAccentScorer scorer =
+      MakeScorer(&feature_indexer,
+                 flatbuffers::GetRoot<JapaneseAccentFeatureExtractorConfig>(
+                     config_fbb.GetBufferPointer()));
+  Lattice lattice;
+  ABSL_ASSERT_OK(lattice.SetText("AB"));
+
+  AccentLabel label0, label1;
+  SetupAccentLabelWithAllRegisters(&label0, 1);
+  SetupAccentLabelWithAllRegisters(&label1, 1);
+  label0.set_oracle_accent(/*begin_group=*/true, /*type=*/0, /*low=*/true);
+  label1.set_oracle_accent(/*begin_group=*/false, /*type=*/0, /*low=*/true);
+  Node node0("A"), node1("B");
+  AppendLabeledSubNode(&node0, &label0, "は");
+  AppendUnlabeledSubNode(&node1);
+  AppendLabeledSubNode(&node1, &label1, "し");
+  std::vector<Node*> nodes = {&node0, &node1};
+
+  ABSL_ASSERT_OK(scorer.CallPredictEachAccentWithMarkov(&lattice, nodes));
+  EXPECT_EQ(node0.subnodes[0].accent(),
+            (JapaneseAccentLabel{true, 0, /*low_onset=*/true}));
+  EXPECT_EQ(node1.subnodes[1].accent(),
+            (JapaneseAccentLabel{false, 0, /*low_onset=*/true}));
 }
 
 }  // namespace

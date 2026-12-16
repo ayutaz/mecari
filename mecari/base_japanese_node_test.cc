@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -15,6 +16,7 @@
 #include "mecari/base_japanese_node.h"
 
 #include <cstdint>
+#include <optional>
 
 #include "absl/status/status_matchers.h"
 #include "absl/strings/string_view.h"
@@ -89,6 +91,47 @@ TEST(BaseJapaneseNodeTest, LexicalAccents) {
   EXPECT_FALSE(subnode.lex_accent_type().empty());
   EXPECT_EQ(subnode.lex_accent_type().size(), 2);
   EXPECT_THAT(subnode.lex_accent_type(), ElementsAre(0, 3));
+}
+
+// A compiled-lexicon pron part carries Tokyo-type types below
+// `kKeihanLexicalAccentLexiconOffset` and Keihan-type accents from it on.
+TEST(BaseJapaneseNodeTest, LexiconAccentsSplitTokyoAndKeihan) {
+  Node node;
+  node.set_pron("あめ");
+  BaseJapaneseSubNode& subnode = node.subnodes[0];
+  EXPECT_TRUE(subnode.keihan_lex_accents().empty());
+  const uint8_t accents[] = {
+      1, kKeihanLexicalAccentLexiconOffset +
+             KeihanLexicalAccentCode({.low_onset = true, .type = 2})};
+  subnode.set_lexicon_accents(absl::MakeConstSpan(accents));
+  EXPECT_THAT(subnode.lex_accent_type(), ElementsAre(1));
+  EXPECT_THAT(subnode.keihan_lex_accents(),
+              ElementsAre(KeihanLexicalAccent{.low_onset = true, .type = 2}));
+
+  // Tokyo-type lexicons are read as before.
+  const uint8_t tokyo[] = {0, 3};
+  subnode.set_lexicon_accents(absl::MakeConstSpan(tokyo));
+  EXPECT_THAT(subnode.lex_accent_type(), ElementsAre(0, 3));
+  EXPECT_TRUE(subnode.keihan_lex_accents().empty());
+
+  // `copy_lex_accent_type_from` copies both.
+  subnode.set_lexicon_accents(absl::MakeConstSpan(accents));
+  BaseJapaneseSubNode copy;
+  copy.copy_lex_accent_type_from(subnode);
+  EXPECT_THAT(copy.lex_accent_type(), ElementsAre(1));
+  EXPECT_EQ(copy.keihan_lex_accents(), subnode.keihan_lex_accents());
+}
+
+TEST(BaseJapaneseNodeTest, InlineOracleAccentLowOnset) {
+  JapaneseSubNodeInlineOracleAccentData data;
+  EXPECT_EQ(data.oracle_accent(), std::nullopt);
+  data.set_oracle_accent(true, 2, /*low_onset=*/true);
+  EXPECT_EQ(data.oracle_accent(),
+            (JapaneseAccentLabel{
+                .phrase_start = true, .type = 2, .low_onset = true}));
+  data.set_oracle_accent(true, 2);
+  EXPECT_EQ(data.oracle_accent(),
+            (JapaneseAccentLabel{.phrase_start = true, .type = 2}));
 }
 
 }  // namespace

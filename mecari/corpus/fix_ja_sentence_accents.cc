@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -80,7 +81,10 @@ std::string DebugAccentsString(const Token::PronPart* prev_part,
 
 }  // namespace
 
-void FixAccentsOnInvalidMora(AnnotatedSentence* sentence) {
+void FixAccentsOnInvalidMora(AnnotatedSentence* sentence,
+                             AccentSystem accent_system) {
+  // Keihan-type accents may put the down-pitch on ん, ー and っ.
+  if (accent_system == AccentSystem::kKeihan) return;
   const auto maybe_fix_part = [sentence](Token::PronPart* prev_part,
                                          Token::PronPart* part) -> bool {
     if (!part->has_accent() || part->accent().type() == 0) return false;
@@ -124,7 +128,16 @@ void FixupAccents(AnnotatedSentence* sentence) {
       } else if (part.has_accent() &&
                  (prev_non_empty_part == nullptr ||
                   absl::StartsWith(prev_non_empty_part->pron(), kAnySil))) {
-        part.mutable_accent()->set_begin_group(true);
+        auto& accent = *part.mutable_accent();
+        accent.set_begin_group(true);
+        // A Keihan-type continuation keeps the register propagated to it: up
+        // to the down-pitch of a low-onset phrase its pitch is low, so after
+        // the sil it starts a low-onset phrase. The exception is a down-pitch
+        // on its first mora, an L1 that no label represents; it starts a
+        // high-onset phrase instead.
+        if (accent.low_onset() && accent.type() == 1) {
+          accent.set_low_onset(false);
+        }
       }
       if (part.pron() != kEmptyPron) prev_non_empty_part = &part;
     }

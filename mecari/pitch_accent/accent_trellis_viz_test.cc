@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -31,6 +32,7 @@
 #include "mecari/pitch_accent/accent_label.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_config.lite.fbs.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "protobuf-matchers/protocol-buffer-matchers.h"
 #include "subako_nlp/structured_perceptron/feature.h"
 #include "subako_nlp/structured_perceptron/feature_indexer.lite.fbs.h"
@@ -50,13 +52,17 @@ using Lattice = JapaneseLatticeMecari;
 
 void SetupAccentLabel(AccentLabel* label, int num_moras, Lattice* lattice) {
   auto& fvs = *label->mutable_feature_vectors();
-  fvs.resize(2 * (num_moras + 1));
-  for (auto& fv : fvs) {
-    fv = AllowedSentinelSpan();
+  fvs.resize(NumRegularStatesForMoraCount(num_moras));
+  for (size_t i = 0; i < fvs.size(); ++i) {
+    // As for Tokyo-type models, only high-onset candidates are allowed.
+    fvs[i] = DecodeAccentLowOnset(i)
+                 ? absl::Span<subako_nlp::IndexedFloatFeature>()
+                 : AllowedSentinelSpan();
   }
   if (lattice->is_debug()) {
     auto* debug = label->allocate_debug();
-    debug->debug_feature_vectors.resize(2 * (num_moras + 1));
+    debug->debug_feature_vectors.resize(
+        NumRegularStatesForMoraCount(num_moras));
   }
 }
 
@@ -105,11 +111,14 @@ TEST(AccentTrellisToVizJsonTest,
   SetupAccentLabel(&label0, /*num_moras=*/1, &lattice);
   SetupAccentLabel(&label1, /*num_moras=*/1, &lattice);
 
-  // Set emission feature for ^1 (index 3) on label0.
+  // Set emission feature for ^1 (dense index 5) on label0.
   subako_nlp::IndexedFloatFeature f0[1] = {{em_id, 1.0f}};
-  label0.set_feature_vector(3, absl::MakeSpan(f0));
-  label0.mutable_debug()->debug_feature_vectors[3].push_back(
-      subako_nlp::DebugFeature{"AL:^1:S:東京", 1.0f, em_id, 0.0f, 0});
+  label0.set_feature_vector(EncodeAccentLabel(/*phrase_start=*/true, 1),
+                            absl::MakeSpan(f0));
+  label0.mutable_debug()
+      ->debug_feature_vectors[EncodeAccentLabel(/*phrase_start=*/true, 1)]
+      .push_back(
+          subako_nlp::DebugFeature{"AL:^1:S:東京", 1.0f, em_id, 0.0f, 0});
 
   uint8_t lex0[] = {0};
   uint8_t lex1[] = {1};
@@ -142,7 +151,8 @@ TEST(AccentTrellisToVizJsonTest,
 TEST(AccentTrellisToVizJsonTest,
      RespectsOracleAccentConstraintsAndMarksOtherStatesDisallowed) {
   MutableFeatureIndexer feature_indexer{FeatureIndexerHashFunction::XXHASH32};
-  // Give ^1 (index 3) a higher emission score on label0 than ^0 (index 1).
+  // Give ^1 (dense index 5) a higher emission score on label0 than ^0 (dense
+  // index 1).
   const auto em_id = feature_indexer.id("AL:^1:S:東京");
   (*feature_indexer.mutable_weight_vector())[em_id] = 10.0f;
 
@@ -161,7 +171,8 @@ TEST(AccentTrellisToVizJsonTest,
   SetupAccentLabel(&label1, /*num_moras=*/1, &lattice);
 
   subako_nlp::IndexedFloatFeature f0[1] = {{em_id, 1.0f}};
-  label0.set_feature_vector(3, absl::MakeSpan(f0));
+  label0.set_feature_vector(EncodeAccentLabel(/*phrase_start=*/true, 1),
+                            absl::MakeSpan(f0));
 
   // Constrain label0 to ^0 (begin_group=true, type=0) via markup.
   label0.set_oracle_accent(/*begin_group=*/true, /*type=*/0);

@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,6 +22,7 @@
 #include "gtest/gtest.h"
 #include "mecari/corpus.pb.h"
 #include "mecari/japanese_pron_and_lex_accent.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/pitch_accent/japanese_corpus_pitch_accent.h"
 #include "mecari/testing/parse_text_proto.h"
 #include "protobuf-matchers/protocol-buffer-matchers.h"
@@ -263,6 +265,71 @@ TEST(ParsePronWithInlineAccentsTest, Invalid_HasMultipleDownPitchPositions) {
               Not(IsOk()));
 }
 
+// Keihan-type notation: `^L` is a phrase start with the low-onset register
+// (低起式). Plain `^` is the high-onset register (or a Tokyo-type phrase).
+TEST(ParsePronWithInlineAccentsTest, KeihanLowOnsetFlat) {
+  Token token;
+  ABSL_ASSERT_OK(
+      ParsePronWithInlineAccents("^Lはし", token.mutable_pron_parts()));
+  EXPECT_THAT(token,
+              EqualsProto(R"pb(pron_parts {
+                                 pron: "はし"
+                                 accent { begin_group: true low_onset: true }
+                               })pb"));
+}
+
+TEST(ParsePronWithInlineAccentsTest, KeihanLowOnsetLastMora) {
+  Token token;
+  ABSL_ASSERT_OK(
+      ParsePronWithInlineAccents("^Lあめ!", token.mutable_pron_parts()));
+  EXPECT_THAT(
+      token,
+      EqualsProto(R"pb(pron_parts {
+                         pron: "あめ"
+                         accent { begin_group: true type: 2 low_onset: true }
+                       })pb"));
+}
+
+TEST(ParsePronWithInlineAccentsTest, KeihanDownPitchOnSpecialMora) {
+  Token token;
+  ABSL_ASSERT_OK(
+      ParsePronWithInlineAccents("^いん!ど", token.mutable_pron_parts()));
+  EXPECT_THAT(token, EqualsProto(R"pb(pron_parts {
+                                        pron: "いんど"
+                                        accent { begin_group: true type: 2 }
+                                      })pb"));
+}
+
+// L1 (low onset with the down-pitch right after the first mora) does not
+// exist: a low-onset phrase cannot fall right after its first mora.
+TEST(ParsePronWithInlineAccentsTest, KeihanLowOnsetType1IsError) {
+  Token token;
+  EXPECT_THAT(ParsePronWithInlineAccents("^Lは!し", token.mutable_pron_parts()),
+              Not(IsOk()));
+}
+
+TEST(ParsePronWithInlineAccentsTest, KeihanLowOnsetWithoutPronIsError) {
+  Token token;
+  EXPECT_THAT(ParsePronWithInlineAccents("^L", token.mutable_pron_parts()),
+              Not(IsOk()));
+}
+
+TEST(ParsePronWithInlineAccentsTest, KeihanLowOnsetInLaterPart) {
+  Token token;
+  ABSL_ASSERT_OK(ParsePronWithInlineAccents("^きょう!^Lと はし",
+                                            token.mutable_pron_parts()));
+  EXPECT_THAT(token,
+              EqualsProto(R"pb(pron_parts {
+                                 pron: "きょう"
+                                 accent { begin_group: true type: 2 }
+                               }
+                               pron_parts {
+                                 pron: "と"
+                                 accent { begin_group: true low_onset: true }
+                               }
+                               pron_parts { pron: "はし" })pb"));
+}
+
 TEST(PopulateFlatAccentsInPronPartsTest, BasicTest) {
   Token token = ParseTextProtoOrDie(
       R"pb(pron_parts {
@@ -309,6 +376,18 @@ TEST(ValidateDownPitchMoras, BasicNotOk) {
   google::protobuf::RepeatedPtrField<Token::PronPart> parts;
   ABSL_ASSERT_OK(ParsePronWithInlineAccents("^あん!", &parts));
   EXPECT_THAT(ValidateDownPitchMoras(parts), Not(IsOk()));
+  EXPECT_THAT(ValidateDownPitchMoras(parts, AccentSystem::kTokyo), Not(IsOk()));
+}
+
+// Keihan-type accents may put the down-pitch on ん, ー and っ.
+TEST(ValidateDownPitchMoras, KeihanAllowsSpecialMoras) {
+  for (const char* pron : {"^いん!ど", "^こー!ひー", "^がっ!こー"}) {
+    google::protobuf::RepeatedPtrField<Token::PronPart> parts;
+    ABSL_ASSERT_OK(ParsePronWithInlineAccents(pron, &parts));
+    EXPECT_THAT(ValidateDownPitchMoras(parts), Not(IsOk())) << pron;
+    ABSL_EXPECT_OK(ValidateDownPitchMoras(parts, AccentSystem::kKeihan))
+        << pron;
+  }
 }
 
 }  // namespace

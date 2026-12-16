@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -20,4 +21,7 @@ option features.default_symbol_visibility = STRICT;
 
 export message JapaneseAccentFeatureExtractorConfig {
   uint32 version = 1;
+  // Pitch accent system (`mecari::AccentSystem`): 0 = Tokyo-type (the
+  // default), 1 = Keihan-type. Set by `--ja_accent_system`.
+  uint32 accent_system = 2;
 }

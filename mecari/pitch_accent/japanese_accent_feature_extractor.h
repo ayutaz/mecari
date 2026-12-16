@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -35,6 +36,7 @@
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.lite.fbs.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_config.lite.fbs.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/pitch_accent/japanese_accent_state.h"
 #include "mecari/pitch_accent/japanese_allowed_accent_labels.h"
 #include "mecari/special_prons.h"
@@ -71,19 +73,23 @@ class JapaneseAccentFeatureExtractor {
 
   using EdgeFeatures = absl::InlinedVector<std::string, 8>;
 
-  static void ExtractEdgeFeatures(const BaseJapaneseSubNode& from_subnode,
-                                  JapaneseAccentState from_state,
-                                  const BaseJapaneseSubNode& to_subnode,
-                                  JapaneseAccentState to_state,
-                                  EdgeFeatures& edge_features);
+  // Keihan-type lexical accent transition features (`KL:`) are extracted only
+  // for Keihan-type models (`accent_system`).
+  static void ExtractEdgeFeatures(
+      const BaseJapaneseSubNode& from_subnode, JapaneseAccentState from_state,
+      const BaseJapaneseSubNode& to_subnode, JapaneseAccentState to_state,
+      EdgeFeatures& edge_features,
+      AccentSystem accent_system = AccentSystem::kTokyo);
 
   template <typename NodeT>
-  static void ExtractEdgeFeatures(const SubNodesIterator<NodeT* const>& from_it,
-                                  JapaneseAccentState from_state,
-                                  const SubNodesIterator<NodeT* const>& to_it,
-                                  JapaneseAccentState to_state,
-                                  EdgeFeatures& edge_features) {
-    ExtractEdgeFeatures(*from_it, from_state, *to_it, to_state, edge_features);
+  static void ExtractEdgeFeatures(
+      const SubNodesIterator<NodeT* const>& from_it,
+      JapaneseAccentState from_state,
+      const SubNodesIterator<NodeT* const>& to_it, JapaneseAccentState to_state,
+      EdgeFeatures& edge_features,
+      AccentSystem accent_system = AccentSystem::kTokyo) {
+    ExtractEdgeFeatures(*from_it, from_state, *to_it, to_state, edge_features,
+                        accent_system);
   }
 
   // Computes the total linear model score for an edge transition without
@@ -95,6 +101,14 @@ class JapaneseAccentFeatureExtractor {
 
   const JapaneseAccentFeatureExtractorConfig* config() const { return config_; }
 
+  // The pitch accent system of the model (`config()->accent_system()`).
+  // Tokyo-type when there is no config or the config has no `accent_system`.
+  AccentSystem accent_system() const {
+    return config_ == nullptr
+               ? AccentSystem::kTokyo
+               : AccentSystemFromConfigValue(config_->accent_system());
+  }
+
   virtual absl::Status status() const { return feature_indexer_->status(); }
 
   void set_feature_indexer(const subako_nlp::BaseFeatureIndexer* indexer);
@@ -105,17 +119,24 @@ class JapaneseAccentFeatureExtractor {
   // NOTE: Private, exposed for `JapaneseAnalyzerWithLinearAccentScorerForTrain`
   // only.
   //
-  // Allocates `2 * (num_moras + 1)` feature vectors for the subnode.
+  // Allocates `NumRegularStatesForMoraCount(num_moras)` (`4 * (num_moras + 1)`)
+  // feature vectors for the subnode, indexed by the dense candidate index
+  // `EncodeAccentLabel(phrase_start, type, low_onset)`.
   //
-  // There are `num_moras + 1` possible pitch accent positions in Tokyo
-  // Japanese, where position `0` indicates no pitch rise.
-  //
-  // For each pitch accent position, there are 2 feature vectors,
-  // indicating `phrase_start` true and false respectively.
+  // There are `num_moras + 1` possible pitch accent positions, where position
+  // `0` indicates no down-pitch. For each position there are 4 candidates
+  // (`phrase_start` x `low_onset`). Which candidates are allowed depends on
+  // `begin_rule` and `accent_system`:
+  // - Tokyo-type: low-onset candidates are not allowed, and the down-pitch
+  //   cannot fall on ん, ー or っ (`IsPossibleDownPitchMora()`).
+  // - Keihan-type: low-onset candidates are allowed except a phrase start
+  //   with the down-pitch on its first mora (L1 does not exist), and the
+  //   down-pitch may fall on any mora.
   static absl::Status InitFeatureVectors(
       absl::Span<const absl::string_view> moras,
       JapaneseAccentPhraseBeginRule begin_rule, JapaneseLatticeMecari* lattice,
-      JapaneseNodeMecari::value_type* subnode);
+      JapaneseNodeMecari::value_type* subnode,
+      AccentSystem accent_system = AccentSystem::kTokyo);
 
  private:
   struct EdgeWeightCache;
@@ -140,6 +161,13 @@ class JapaneseAccentFeatureExtractor {
 
 // Visible for testing.
 namespace internal {
+
+// Appends the prefix of the node (accent label) feature keys of the dense
+// candidate index `index` of a subnode with `num_moras` moras to `key`, e.g.
+// "AL:^0:", "AL:-2:". Low-onset candidates (Keihan only) get an "L" after the
+// optional "^", e.g. "AL:^L0:"; Tokyo-type keys are unchanged.
+void AppendAccentLabelFeatureKeyPrefix(std::uint8_t index, int num_moras,
+                                       std::string* key);
 
 inline absl::string_view PronValue(
     const JapaneseNodeMecari::value_type& subnode) {

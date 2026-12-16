@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,14 +17,17 @@
 #define MECARI_CORPUS_FIX_JA_SENTENCE_ACCENTS_H_
 
 #include "mecari/corpus.pb.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 
 namespace mecari {
 
 // Detects and fixes out-of-bounds accents types.
 void FixOutOfBoundsAccents(AnnotatedSentence* sentence);
 
-// Shifts accents on ん, ー, and っ to the left.
-void FixAccentsOnInvalidMora(AnnotatedSentence* sentence);
+// Shifts accents on ん, ー, and っ to the left (Tokyo-type). Keihan-type
+// accents may put the down-pitch on these moras, so they are kept as is.
+void FixAccentsOnInvalidMora(AnnotatedSentence* sentence,
+                             AccentSystem accent_system = AccentSystem::kTokyo);
 
 // Ensures begin_group after silences and no accent on special prons.
 // Also detects and fixes out-of-bounds accents types.

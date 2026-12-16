@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -13,6 +14,7 @@
 // limitations under the License.
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include "absl/flags/flag.h"
@@ -31,6 +33,7 @@
 #include "mecari/model.pb.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_config.pb.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/pron_type.h"
 #include "mecari/trainer.h"
 #include "subako_nlp/structured_perceptron/trainer/optimizer_params.pb.h"
@@ -76,6 +79,9 @@ ABSL_FLAG(bool, train_best_path, true,
           "Whether to train the path prediction model.");
 ABSL_FLAG(bool, ja_train_accent, true,
           "Whether to train the pitch accent model.");
+ABSL_FLAG(std::string, ja_accent_system, "tokyo",
+          "Pitch accent system of the pitch accent model: tokyo or keihan. "
+          "Stored in the model and used at inference time.");
 ABSL_FLAG(bool, populate_lexical_accents, true,
           "Whether to populate the dictionary lexical accents.");
 ABSL_FLAG(
@@ -107,6 +113,19 @@ bool ParseFlag(absl::string_view text,
     return true;
   }
   *error = "unknown model type";
+  return false;
+}
+
+bool ParseFlag(absl::string_view text, AccentSystem* out, std::string* error) {
+  if (text == "tokyo") {
+    *out = AccentSystem::kTokyo;
+    return true;
+  }
+  if (text == "keihan") {
+    *out = AccentSystem::kKeihan;
+    return true;
+  }
+  *error = "--ja_accent_system must be tokyo or keihan";
   return false;
 }
 
@@ -199,6 +218,19 @@ void Run() {
       *japanese_trainer_spec.mutable_pitch_accent_trainer_spec();
   accent_trainer_spec.mutable_japanese_accent_feature_extractor_config()
       ->set_version(JapaneseAccentFeatureExtractor::kLatestVersion);
+  {
+    AccentSystem accent_system;
+    std::string error;
+    QCHECK(ParseFlag(absl::GetFlag(FLAGS_ja_accent_system), &accent_system,
+                     &error))
+        << error;
+    // Tokyo-type is the default (a config without the field), so it is not
+    // set, which keeps Tokyo-type trainer specs and models unchanged.
+    if (accent_system != AccentSystem::kTokyo) {
+      accent_trainer_spec.mutable_japanese_accent_feature_extractor_config()
+          ->set_accent_system(static_cast<uint32_t>(accent_system));
+    }
+  }
   accent_trainer_spec.set_skip_train(!absl::GetFlag(FLAGS_ja_train_accent));
   if (const auto paths = absl::GetFlag(FLAGS_accent_only_training_data);
       !paths.empty()) {

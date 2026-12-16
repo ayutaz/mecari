@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -89,6 +90,12 @@ absl::Status ParsePronPartWithInlineAccent(
   if (pron_part_str[0] == '^') {
     out_part.mutable_accent()->set_begin_group(true);
     pron_part_str.remove_prefix(1);
+    // `^L`: phrase start with the Keihan-type low-onset register (低起式).
+    // Plain `^` is the high-onset register (or a Tokyo-type phrase start).
+    if (!pron_part_str.empty() && pron_part_str[0] == 'L') {
+      out_part.mutable_accent()->set_low_onset(true);
+      pron_part_str.remove_prefix(1);
+    }
   } else if (pron_part_str[0] == '>') {
     out_part.mutable_accent()->set_begin_group(false);
     pron_part_str.remove_prefix(1);
@@ -135,6 +142,14 @@ absl::Status ParsePronPartWithInlineAccent(
   if (out_part.pron().empty() && out_part.has_accent()) {
     return absl::StatusBuilder(absl::StatusCode::kInvalidArgument)
            << "Accent annotation on an empty pron part";
+  }
+  // L1 does not exist: a low-onset phrase cannot fall right after its first
+  // mora.
+  if (out_part.has_accent() && out_part.accent().begin_group() &&
+      out_part.accent().low_onset() && out_part.accent().type() == 1) {
+    return absl::StatusBuilder(absl::StatusCode::kInvalidArgument)
+           << "Down-pitch after the first mora of a low-onset phrase (L1): [^L"
+           << pron_part_str << "]";
   }
   return absl::OkStatus();
 }
@@ -245,7 +260,9 @@ absl::Status ValidateSingleDownPitchPerAccentPhrase(
 }
 
 absl::Status ValidateDownPitchMoras(
-    const google::protobuf::RepeatedPtrField<Token::PronPart>& pron_parts) {
+    const google::protobuf::RepeatedPtrField<Token::PronPart>& pron_parts,
+    AccentSystem accent_system) {
+  if (accent_system == AccentSystem::kKeihan) return absl::OkStatus();
   for (const auto& part : pron_parts) {
     if (!part.has_accent() || part.accent().type() == 0) continue;
     const auto moras = SplitIntoMoras(part.pron());

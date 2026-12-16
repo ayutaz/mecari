@@ -1,0 +1,70 @@
+{
+  "counts": {
+    "codex": 5212,
+    "cpjd": 250,
+    "wikipedia": 50000
+  },
+  "total": 55462,
+  "claude_records": 0,
+  "licenses": {
+    "codex": "generated",
+    "cpjd": "CC BY-SA 4.0",
+    "wikipedia": "CC BY-SA 4.0 (Wikipedia)"
+  },
+  "dropped": {
+    "eval_overlap": {},
+    "duplicate": {},
+    "l1_label": {}
+  },
+  "splits": {
+    "train": {
+      "codex": 5130,
+      "cpjd": 244,
+      "wikipedia": 49088
+    },
+    "dev": {
+      "codex": 82,
+      "cpjd": 6,
+      "wikipedia": 912
+    },
+    "train_step2": {
+      "codex": 946,
+      "cpjd": 37,
+      "wikipedia": 9017
+    }
+  },
+  "files": {
+    "train.mcorpus": {
+      "lines": 54462,
+      "sha256": "0b251d2004d6ea19ae4413d72ac79a5125b0c3763fc142cb2e848f1718d42acb"
+    },
+    "dev.mcorpus": {
+      "lines": 1000,
+      "sha256": "5cb34a030036d2a4fa2c745557573ce169c475974e8a15ea2de73a73ad5bacc2"
+    },
+    "train_step2.mcorpus": {
+      "lines": 10000,
+      "sha256": "e20161069948cf73fc042d3de69d45b8cc62a54c14dbd2c88a22cb0b4062b92a"
+    }
+  },
+  "seed": 20261216,
+  "eval_overlap_chars": 10,
+  "n_eval_sentences": 100,
+  "labeler": {
+    "kind": "converter",
+    "converter_sha256": "7e2fe36eac9013516599e055f97459f4bf6bc863d1265a82604b2c443be6c54d"
+  },
+  "dictionary": {
+    "dic_keihan_model_keep.ltsv": "1b4a0f75e428a4a9f632ac3060e6e52c4566f9faafd7a855d89f03bb2ec298c6",
+    "symbols.ltsv": "f570998e9311e45e289944d3a5e4879d93db5d50d15392f227d604ad49337c8f"
+  },
+  "config": {
+    "training_data": "train.mcorpus",
+    "r": 1.0,
+    "c": 0.01,
+    "dictionary": "dic_keihan_model_keep.ltsv"
+  },
+  "run": "e2b_fix1_full_keep",
+  "labeler_code": "e06b51e の silver.py（文脈の中の MeCab で機能語を判定）",
+  "function_words_sha256": "734239979b74a5a7dbb5f672a828073b92b96dbab8c253f04189b022c52cb04f"
+}

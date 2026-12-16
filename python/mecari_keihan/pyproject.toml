@@ -1,0 +1,19 @@
+# Copyright 2026 The Mecari Keihan fork contributors.
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "mecari-keihan"
+version = "0.1.0"
+description = "Keihan (Kansai) pitch-accent analysis with Mecari from Python (calls mecari_analyze_main)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

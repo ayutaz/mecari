@@ -1,0 +1,76 @@
+{
+ "created_at": "2026-12-15T15:41:37Z",
+ "statement": "これらの文はすべて Codex（codex exec） の出力で、Claude の出力ではない。Claude は指示文とコードだけを書き、文を書いたり読んで選んだりしていない。落とす処理は規則（keihan_tools.gen.mass.fail_types）・評価文との完全一致と 10 字以上の部分一致・重複だけ。",
+ "generators": {
+  "codex": {
+   "name": "Codex（codex exec）",
+   "models": [
+    "codex exec"
+   ],
+   "cli_version": "codex-cli 0.173.0",
+   "model": "gpt-6.1-sol",
+   "reasoning_effort": "medium"
+  }
+ },
+ "claude_records": 0,
+ "files": {
+  "codex.jsonl": {
+   "count": 1525,
+   "generator": "codex",
+   "source": "codex",
+   "models": [
+    "codex exec"
+   ],
+   "prompt_ids": [
+    "c2-mass-convert-v2",
+    "c2-mass-free-v2"
+   ]
+  }
+ },
+ "rules_table": "rules/codex.json（機械的な検査を通った 51 件）",
+ "work_only": {
+  "codex_wiki.jsonl": {
+   "count": 3687,
+   "dir": "/root/keihan-work/c2",
+   "index": "codex_wiki_index.json"
+  }
+ },
+ "eval_excluded_from": "origin/feat/keihan-review:data/keihan/eval/claude_eval_sentences.jsonl",
+ "stats": {
+  "kept": 5212,
+  "kept_by_generator": {
+   "codex": 5212
+  },
+  "kept_by_task": {
+   "convert": 3927,
+   "free": 1285
+  },
+  "kept_by_place": {
+   "repo": 1525,
+   "work_only": 3687
+  },
+  "with_marker": 3077,
+  "rejected": {
+   "copy": 227,
+   "ascii": 3,
+   "meta": 42,
+   "banned": 1,
+   "eval_match": 3,
+   "duplicate": 108,
+   "eval_overlap": 4
+  },
+  "rejected_by_generator": {
+   "codex": {
+    "copy": 227,
+    "ascii": 3,
+    "meta": 42,
+    "banned": 1,
+    "eval_match": 3,
+    "duplicate": 108,
+    "eval_overlap": 4
+   }
+  },
+  "discarded_batches": 0,
+  "claude_records": 0
+ }
+}

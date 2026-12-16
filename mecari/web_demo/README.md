@@ -38,6 +38,31 @@ pitch-accent predictor — compiled with Emscripten and bundled with TypeScript 
     -   **Mecari Lattice** (joint SUW tokenization & pronunciation structured
         perceptron paths) and **Pitch Accent Lattice** (accent phrase boundary &
         downstep Viterbi trellis) rendered with `<subako-nlp-text-lattice>`.
+-   **京阪式 Keihan toggle (`?keihan=1`, Mecari Keihan fork)**: with a pitch model
+    (`Readings + Pitch`, `Pronunciations + Pitch`), converts the predicted
+    Tokyo-type accents to Keihan-type (Kansai) ones with the learned converter
+    compiled into the WASM (`MecariWebDemoEngine::AnalyzeKeihanConverted`, the
+    converter mode of `mecari_analyze_main --keihan`; no extra download), and
+    adds a **Keihan pitch** card with the high (H, red) and low (L, blue) pitch
+    of each mora, phrase starts and low-onset (低起) phrases. The text is
+    analyzed once. Two-stage analysis with a Keihan-type model is not in the UI.
+    In Keihan mode the Output ruby shows plain kana (no Tokyo-type pitch marks);
+    the pitch is in the card. A `?keihan=1` URL without `model` selects
+    `Pronunciations + Pitch` (`mecari_prons_pitch`).
+    The whole input is one analysis (as in Tokyo mode), so multi-line input can
+    differ from `mecari_analyze_main`, which analyzes each line on its own.
+    The Keihan accents have not been checked by any human; see the model card
+    [`docs/keihan/MODEL_CARD.md`](../../docs/keihan/MODEL_CARD.md) (in
+    Japanese, with an English summary) for the data, accuracy, limits and
+    licenses. The WASM embeds the converter weights derived from Wiktionary
+    (CC BY-SA 4.0; see `NOTICE`).
+-   **Attribution footer (Mecari Keihan fork)**: because the WASM embeds
+    Wiktionary-derived data (CC BY-SA 4.0) and a UniDic-derived word list
+    (BSD-3-Clause), the page ends with a one-line footer that credits the
+    ja.wiktionary contributors and UniDic and links to `NOTICE.txt` and
+    `LICENSE-DATA.md`. `build_and_copy_to.sh` copies the repository `NOTICE`
+    (as `NOTICE.txt`) and `data/keihan/LICENSE-DATA.md` into the site. Apart
+    from this footer, the Tokyo-mode page is unchanged.
 
 ## Running Locally
 

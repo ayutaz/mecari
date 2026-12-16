@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -54,6 +55,8 @@ class JapanesePronunciationListData {
     // A set of lexical pitch accents (usually only one or two elements).
     // The final (predicted) accent may be different from any of these.
     // These accents provide a hint to the accent prediction module.
+    // Values from `kKeihanLexicalAccentLexiconOffset` on are Keihan-type
+    // accents (keihan_lexical_accent.h); only Keihan-type lexicons have them.
     absl::InlinedVector<uint8_t, 4> accents;
 
     // An optional spelling for this pronunciation.

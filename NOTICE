@@ -1,0 +1,68 @@
+Mecari Keihan fork
+Copyright 2026 The Mecari Keihan fork contributors.
+
+This repository is a fork of Mecari (https://github.com/google/mecari),
+Copyright 2026 Google LLC, licensed under the Apache License, Version 2.0.
+The fork is distributed under the same license (see LICENSE).
+
+Changes made in this fork (files carry "Modified 2026 by The Mecari Keihan
+fork contributors." when an upstream file was changed):
+
+- Keihan-style (Kansai) pitch accent: accent states with a low-onset register
+  (^L notation), nuclei on special morae, features, training, corpus formats,
+  LTSV output fields (low_onset, pitch) and evaluation (mecari/pitch_accent,
+  mecari/keihan, mecari/keihan_lexical_accent*, and related core files).
+- Keihan-type analysis modes of mecari_analyze_main (--keihan, --keihan_mode;
+  mecari/keihan/two_stage_analyzer*, mecari/keihan/tokyo_to_keihan_converter*,
+  and the web demo core). A Tokyo-type model always fixes the segmentation and
+  the pronunciations; the accents then come from:
+  - converter (the default of --keihan): a learned Tokyo-to-Keihan converter,
+    compiled into C++, whose training data derives from the Japanese
+    Wiktionary;
+  - two_stage (--keihan_accent_model): a trained Keihan-type stage-2 model,
+    falling back to the learned converter when its output cannot be used;
+  - rules: the earlier rule table, kept for comparison.
+- Web demo: a Keihan toggle (the converter mode, in the WASM) with the H/L
+  pitch of each mora in colour (mecari/web_demo/keihan_pitch*, index.*).
+- tools/keihan: build and compatibility scripts, and a Python package
+  (tools/keihan/py) for Keihan accent data, Tokyo-to-Keihan rules and the
+  converter, evaluation, silver data, the generation of Kansai-dialect
+  sentences and vast.ai helpers (keihan_tools.gen, keihan_tools.vast), and the
+  review page (tools/keihan/review, not used: there is no human evaluation).
+- python/mecari_keihan: a Python package that runs mecari_analyze_main for
+  Keihan-type analysis and returns the tokens with low_onset and pitch.
+- data/keihan: Keihan accent data derived from ja.wiktionary, evaluation
+  data, and generated Kansai-dialect sentences (data/keihan/gen); see
+  data/keihan/LICENSE-DATA.md for their licenses.
+
+Data embedded in or distributed with this fork:
+
+- mecari/keihan/tokyo_to_keihan_converter.cc (the converter weights kIntercept
+  and kWeights) and mecari/keihan/tokyo_to_keihan_rules.cc (the rule table
+  kTable) embed data derived from the Japanese Wiktionary
+  (https://ja.wiktionary.org/), by the ja.wiktionary contributors, licensed
+  under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). The
+  code in these files is licensed under the Apache License, Version 2.0.
+  Binaries built from this fork that include these files (mecari_analyze_main,
+  the web demo WASM, and others) therefore distribute that data under the
+  terms of CC BY-SA 4.0: keep this attribution, and offer adapted data under
+  CC BY-SA 4.0.
+- The function-word surfaces in tokyo_to_keihan_converter.cc
+  (kFunctionSurfaces) are extracted from UniDic (unidic-cwj-3.1.1, used under
+  the BSD-3-Clause license; Copyright (c) 2011-2021, The UniDic Consortium;
+  Copyright (c) 2022, Teruaki Oka), with overrides decided from counts over
+  Japanese Wikipedia sentences (no text). The full UniDic license text is in
+  data/keihan/LICENSE-DATA.md. Because of those overrides, the list is also
+  treated, conservatively, as data under CC BY-SA 4.0 (attribution: Japanese
+  Wikipedia contributors).
+- The Keihan-type accent model (keihan_e2b_fix1_full_keep.model, a GitHub
+  Release asset, not in git) is licensed under CC BY-SA 4.0; its sources,
+  attributions and embedded third-party notices are listed in
+  docs/keihan/MODEL_CARD.md and in the notice file released with the model.
+- That model was trained, among other sentences, on 250 Osaka-dialect
+  sentences from CPJD: Crowdsourced Parallel Speech Corpus of Japanese
+  Dialects ver.1 (Shinnosuke Takamichi and Hiroshi Saruwatari, The University
+  of Tokyo; CC BY-SA 4.0;
+  https://sites.google.com/site/shinnosuketakamichi/research-topics/cpjd_corpus ;
+  paper: LREC 2018, ACL Anthology L18-1067).
+- data/keihan and the Keihan test data: see data/keihan/LICENSE-DATA.md.
