@@ -1,0 +1,6 @@
+{"id":"model_compare-0001","kind":"model_compare","text":"【サンプル】橋","candidates":[{"label":"A","pitch":"LH"},{"label":"B","pitch":"HL"}],"meta":{"moras":["は","し"]}}
+{"id":"rule-0001","kind":"rule","text":"【サンプル】雨が降る","candidates":[{"label":"A","pitch":"HLLLL"}],"meta":{"moras":["あ","め","が","ふ","る"]}}
+{"id":"word-0001","kind":"word","text":"【サンプル】桜","candidates":[{"label":"A","pitch":"LHH"}],"meta":{"moras":["さ","く","ら"]}}
+{"id":"train_spot-0001","kind":"train_spot","text":"【サンプル】猫","candidates":[{"label":"A","pitch":"HL"}],"meta":{"moras":["ね","こ"]}}
+{"id":"eval_sentence-0001","kind":"eval_sentence","text":"【サンプル】今日は晴れ","candidates":[{"label":"A","pitch":"HHLLL"}],"meta":{"moras":["き","ょ","う","は","れ"]}}
+{"id":"wikt_spot-0001","kind":"wikt_spot","text":"【サンプル】大阪","candidates":[{"label":"A","pitch":"LHHH"}],"meta":{"moras":["お","お","さ","か"]}}

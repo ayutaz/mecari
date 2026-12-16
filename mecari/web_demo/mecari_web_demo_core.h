@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -34,6 +35,10 @@
 #include "mecari/japanese_lattice_mecari_pron_only.h"
 #include "mecari/japanese_node_mecari.h"
 #include "unicode/edits.h"
+
+namespace mecari {
+class AnnotatedSentence;
+}  // namespace mecari
 
 namespace mecari::web_demo {
 
@@ -79,6 +84,12 @@ struct WebDemoPronPart {
   bool has_accent = false;
   bool phrase_start = false;
   uint8_t accent_type = 0;
+  // Keihan-type register of the phrase the part is in (always false for
+  // Tokyo-type models).
+  bool low_onset = false;
+  // H/L per mora (`KeihanPitchPattern`), only for Keihan-type models and
+  // accented parts; "" otherwise.
+  std::string pitch;
   bool is_foreign_script = false;
 };
 
@@ -104,6 +115,11 @@ struct WebDemoAnalysisResult {
   icu::Edits normalization_edits;
   bool has_normalization_changes = false;
   bool has_pitch_accent = false;
+  // Whether the model is Keihan-type (`low_onset` and `pitch` are filled).
+  bool has_keihan_fields = false;
+  // `AnalyzeTwoStage` only: whether the accents were converted by rule from
+  // stage 1's (`TwoStageResult::fell_back`).
+  bool two_stage_fell_back = false;
   std::vector<WebDemoToken> tokens;
   std::string trailing_whitespace;
   std::string lattice_json;
@@ -143,6 +159,11 @@ absl::StatusOr<WebDemoExtractedTokens> ExtractTokensFromMecariLattice(
     const icu::Edits& normalization_edits, const JapaneseLatticeMecari& lattice,
     absl::Span<const JapaneseNodeMecari* const> nodes);
 
+// Fills `WebDemoPronPart::pitch` of the accented parts of `tokens` (one
+// sentence, in order) from their accents (`KeihanPhrasePitches`), and sets
+// `low_onset` to the register of the phrase each part is in.
+absl::Status PopulateKeihanPitch(std::vector<WebDemoToken>& tokens);
+
 // Stateful engine for the Mecari WebAssembly demo.
 // Caches loaded Mecari models by ID and holds pronunciation alignment data.
 class MecariWebDemoEngine {
@@ -174,6 +195,26 @@ class MecariWebDemoEngine {
   // normalization `icu::Edits`, Mecari lattice JSON, and (when supported by the
   // model) pitch-accent trellis JSON.
   absl::StatusOr<WebDemoAnalysisResult> Analyze(
+      absl::string_view model_id, absl::string_view raw_input) const;
+
+  // Two-stage Keihan-type analysis (`mecari::AnalyzeTwoStage`):
+  // `stage1_model_id` (a Tokyo-type pitch-accent model) gives the tokens and
+  // pronunciations, `stage2_model_id` (a Keihan-type one) the accents. Returns
+  // `Analyze(stage1_model_id, raw_input)` with the accents of the pron parts
+  // replaced by the two-stage ones and the Keihan-type fields filled. The
+  // lattice JSONs are stage 1's (the accent trellis shows its Tokyo-type
+  // accents).
+  absl::StatusOr<WebDemoAnalysisResult> AnalyzeTwoStage(
+      absl::string_view stage1_model_id, absl::string_view stage2_model_id,
+      absl::string_view raw_input) const;
+
+  // Keihan-type analysis in the converter mode (`mecari::AnalyzeConverted`
+  // with the learned converter, as `mecari_analyze_main --keihan`): returns
+  // `Analyze(model_id, raw_input)` (`model_id` is a Tokyo-type pitch-accent
+  // model) with the accents of the pron parts converted to Keihan-type ones
+  // and the Keihan-type fields filled. No other model is needed. The lattice
+  // JSONs are the Tokyo-type analysis's.
+  absl::StatusOr<WebDemoAnalysisResult> AnalyzeKeihanConverted(
       absl::string_view model_id, absl::string_view raw_input) const;
 
   // Aligns `surface` and `pronunciation` and detects trivial kana spans using
@@ -225,6 +266,18 @@ class MecariWebDemoEngine {
 
   absl::Status LoadUncompressedModelBytes(absl::string_view model_id,
                                           absl::string_view bytes);
+
+  // `Analyze`; when `sentence` is not null and the model is a pitch-accent
+  // model, also sets it to the analysis (`PopulateAnalyzerResult` of the best
+  // path, with the model's accents).
+  absl::StatusOr<WebDemoAnalysisResult> AnalyzeImpl(
+      absl::string_view model_id, absl::string_view raw_input,
+      AnnotatedSentence* sentence) const;
+
+  // The loaded pitch-accent model `model_id`: NotFound if it is not loaded,
+  // InvalidArgument (starting with `what`) if it has no accents.
+  absl::StatusOr<const LinearAnalyzer*> FindPitchAccentAnalyzer(
+      absl::string_view model_id, absl::string_view what) const;
 
   absl::flat_hash_map<std::string, std::unique_ptr<LoadedModelHolder>> models_;
   std::unique_ptr<PronAlignerHolder> pron_aligner_;

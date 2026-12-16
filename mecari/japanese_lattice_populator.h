@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -513,7 +514,7 @@ class JapaneseLatticePopulator {
       const auto pron = allocator.AllocateString(part.pron);
       if (!pron.ok()) return false;
       subnode.set_pron(*pron);
-      subnode.set_lex_accent_type(absl::MakeConstSpan(part.accents));
+      subnode.set_lexicon_accents(absl::MakeConstSpan(part.accents));
       if (!part.spelling.empty()) {
         const auto spelling = allocator.AllocateString(part.spelling);
         if (!spelling.ok()) return false;

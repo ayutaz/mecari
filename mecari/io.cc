@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -43,7 +44,9 @@
 #include "mecari/corpus_to_ltsv.h"
 #include "mecari/filesystem.h"
 #include "mecari/japanese_mcorpus_format.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/ltsv.h"
+#include "mecari/pitch_accent/japanese_corpus_pitch_accent.h"
 #include "mecari/pitch_accent/japanese_pitch_accent_annotation_parser.h"
 #include "mecari/pron_converter/convert_to_tenji_reading.h"
 #include "mecari/pron_converter/pron_aligner_data.h"
@@ -97,6 +100,11 @@ absl::Status ReadTextOrXzFileLinesWithStatus(
 
 absl::Status ParseTokenFromLTSV(absl::string_view line, Token* entry) {
   ABSL_ASSIGN_OR_RETURN(LTSV ltsv, FromLTSVLine(line));
+  // Keihan-type lexical accents (dictionary column `keihan_accent`). They are
+  // put on the first pron part once all columns are read, as the column may
+  // come before `pron`.
+  std::vector<KeihanLexicalAccent> keihan_accents;
+  bool has_keihan_accents = false;
   for (const auto& [key, value] : ltsv) {
     if (key == "surface") {
       entry->set_surface(value);
@@ -182,6 +190,34 @@ absl::Status ParseTokenFromLTSV(absl::string_view line, Token* entry) {
       }
     } else if (key == "keep") {
       if (value == "true") entry->set_keep(true);
+    } else if (key == "keihan_accent") {
+      // Ueno notation, e.g. "L2" or "H0,L0". L1 is an error. An empty value
+      // means none, as an absent column does.
+      if (value.empty()) continue;
+      has_keihan_accents = true;
+      for (const absl::string_view label : absl::StrSplit(value, ',')) {
+        ABSL_ASSIGN_OR_RETURN(const KeihanLexicalAccent accent,
+                              ParseKeihanLexicalAccent(label),
+                              _ << " in:\n"
+                                << line);
+        keihan_accents.push_back(accent);
+      }
+    } else if (key == "keihan_src") {
+      // Provenance of the `keihan_accent` value in the data track's
+      // dictionary ("rule" for rule-derived values). Not kept.
+    }
+  }
+  if (has_keihan_accents) {
+    if (entry->pron_parts().empty()) {
+      return absl::InvalidArgumentError(
+          absl::StrCat("keihan_accent without pron in:\n", line));
+    }
+    // A dictionary word is one accent unit: its type goes on the first part.
+    auto& part = *entry->mutable_pron_parts(0);
+    for (const KeihanLexicalAccent accent : keihan_accents) {
+      auto& out = *part.add_keihan_lex_accent();
+      out.set_type(accent.type);
+      out.set_low_onset(accent.low_onset);
     }
   }
   return absl::OkStatus();
@@ -313,6 +349,8 @@ class LTSVCorpusParser {
  private:
   void MaybeAddSentence() {
     if (sentence_.tokens().empty()) return;
+    // `^L` is written on phrase starts only.
+    PropagateAccentRegister(&sentence_);
     *(out_->add_sentences()) = sentence_;
     sentence_.Clear();
   }

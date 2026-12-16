@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -293,6 +294,11 @@ bool CompareAccent(const Token& oracle, const Token& predicted) {
     const auto& predicted_accent = predicted.pron_parts(i).accent();
     if (oracle_accent.begin_group() != predicted_accent.begin_group() ||
         oracle_accent.type() != predicted_accent.type())
+      return false;
+    // The Keihan-type register is a phrase property: compare it on phrase
+    // starts only.
+    if (oracle_accent.begin_group() &&
+        oracle_accent.low_onset() != predicted_accent.low_onset())
       return false;
   }
   return true;

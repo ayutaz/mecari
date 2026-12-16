@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,16 +15,32 @@
 
 #include "mecari/pitch_accent/japanese_accent_state.h"
 
+#include <cstdint>
 #include <string>
 
+#include "absl/log/check.h"
 #include "absl/strings/str_cat.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 
 namespace mecari {
+
+JapaneseAccentState::JapaneseAccentState(bool phrase_start, int type,
+                                         bool is_after_down_pitch,
+                                         bool low_onset) {
+  DCHECK_GE(type, 0);
+  DCHECK_LE(type, static_cast<int>(kMaxRepresentableMoraCount));
+  if (!phrase_start && type == 0 && is_after_down_pitch) {
+    id_ = kAfterDownPitchId;
+    return;
+  }
+  id_ = RegularId(phrase_start, type, low_onset);
+}
 
 std::string JapaneseAccentState::FormatDescription() const {
   if (is_null()) return "null";
   if (is_after_down_pitch()) return "after";
-  return absl::StrCat(phrase_start() ? "^" : "", type());
+  return absl::StrCat(phrase_start() ? "^" : "", low_onset() ? "L" : "",
+                      type());
 }
 
 }  // namespace mecari

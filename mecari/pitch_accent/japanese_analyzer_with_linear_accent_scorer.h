@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -110,10 +111,13 @@ struct AccentViterbiVizState {
 // Represents one column of the Viterbi trellis, corresponding to a single
 // labeled subnode in the path.
 //
-// A subnode with M moras has `2 * (M + 1) + 1` candidate states in its
-// column: `2 * (M + 1)` regular `(phrase_start, type)` states (for
-// `phrase_start` in {false, true} and `type` in [0, M]) plus
-// `JapaneseAccentState::AfterDownPitch()`.
+// A subnode with M moras has up to `4 * (M + 1) + 1` candidate states in its
+// column: `NumRegularStatesForMoraCount(M)` (`4 * (M + 1)`) regular
+// `(phrase_start, type, low_onset)` states (for `phrase_start` and `low_onset`
+// in {false, true} and `type` in [0, M]) plus
+// `JapaneseAccentState::AfterDownPitch()`. Only allowed candidates become
+// states; Tokyo-type models never allow low-onset candidates, so their columns
+// have at most `2 * (M + 1) + 1` states.
 //
 // Because M varies per subnode, columns have variable sizes. To avoid
 // per-subnode heap allocations (e.g., `vector<vector<AccentViterbiState>>`),
@@ -190,7 +194,10 @@ BuildAccentViterbiTrellis(
       const size_t num_fvs = accent_label.feature_vectors_size();
       for (size_t i = 0; i < num_fvs; ++i) {
         if (accent_label.is_allowed(i)) {
-          if (DecodeAccentPhraseStart(i) || DecodeAccentDownPitch(i) > 0) {
+          // Only the high-onset `(phrase_start=false, type=0)` candidate also
+          // yields `AfterDownPitch()` (see `populate_next_col`).
+          if (DecodeAccentPhraseStart(i) || DecodeAccentDownPitch(i) > 0 ||
+              DecodeAccentLowOnset(i)) {
             max_states += 1;
           } else {
             max_states += 2;
@@ -306,7 +313,7 @@ BuildAccentViterbiTrellis(
           if (is_candidate_allowed(i, restrict_to_oracle) &&
               DecodeAccentPhraseStart(i)) {
             float em = get_emission(subnode, i);
-            JapaneseAccentState state(true, DecodeAccentDownPitch(i), false);
+            const JapaneseAccentState state(DecodeAccentLabel(i));
             append_initial_state(state, i, em);
           }
         }
@@ -323,8 +330,7 @@ BuildAccentViterbiTrellis(
             if (is_candidate_allowed(i, restrict_to_oracle) &&
                 (col_was_empty || !DecodeAccentPhraseStart(i))) {
               float em = get_emission(subnode, i);
-              JapaneseAccentState state(DecodeAccentPhraseStart(i),
-                                        DecodeAccentDownPitch(i), false);
+              const JapaneseAccentState state(DecodeAccentLabel(i));
               append_initial_state(state, i, em);
             }
           }
@@ -384,12 +390,11 @@ BuildAccentViterbiTrellis(
       auto populate_next_col = [&](bool restrict_to_oracle) {
         for (size_t i = 0; i < num_fvs; ++i) {
           if (!is_candidate_allowed(i, restrict_to_oracle)) continue;
-          const bool phrase_start = DecodeAccentPhraseStart(i);
-          const uint8_t type = DecodeAccentDownPitch(i);
+          const JapaneseAccentLabel label = DecodeAccentLabel(i);
           const float em = get_emission(subnode, i);
 
           auto add_state = [&](bool is_after) {
-            JapaneseAccentState state(phrase_start, type, is_after);
+            const JapaneseAccentState state(label, is_after);
             float best_allowed_score = -1e9f;
             int best_allowed_prev_idx = -1;
             [[maybe_unused]] float best_any_score = -1e9f;
@@ -483,7 +488,11 @@ BuildAccentViterbiTrellis(
             }
           };
 
-          if (phrase_start || type > 0) {
+          // `(phrase_start=false, type=0)` may also follow a down-pitch in the
+          // same phrase (`AfterDownPitch()`). `AfterDownPitch()` has no
+          // register, so it is materialized only from the high-onset candidate
+          // to avoid a duplicate state.
+          if (label.phrase_start || label.type > 0 || label.low_onset) {
             add_state(false);
           } else {
             add_state(false);
@@ -658,7 +667,8 @@ class JapaneseAnalyzerWithLinearAccentScorer
             trellis.states[trellis.columns[subnode_idx].offset + curr_idx];
         SubNodeT& subnode = *reverse_it;
         subnode.accent_label->set_predicted_accent(
-            viterbi_state.state.phrase_start(), viterbi_state.state.type());
+            viterbi_state.state.phrase_start(), viterbi_state.state.type(),
+            viterbi_state.state.low_onset());
         subnode.accent_label->set_score(viterbi_state.score);
         if (lattice->is_debug()) {
           subnode.accent_label->PopulateDebugFeatureScores(

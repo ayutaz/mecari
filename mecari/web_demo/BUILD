@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -45,6 +46,7 @@ cc_library(
     hdrs = ["mecari_web_demo_core.h"],
     deps = [
         "//mecari:analyzer_diagnostics",
+        "//mecari:corpus_cc_proto",
         "//mecari:input_normalization",
         "//mecari:japanese_analyzer_linear",
         "//mecari:japanese_analyzer_linear_pron_only",
@@ -59,11 +61,14 @@ cc_library(
         "//mecari:japanese_moras",
         "//mecari:japanese_node_mecari",
         "//mecari:japanese_node_mecari_pron_only",
+        "//mecari:japanese_nodes_to_sentence",
         "//mecari:japanese_util",
         "//mecari:lattice_viz",
         "//mecari:pron_type",
         "//mecari:special_prons",
         "//mecari:util",
+        "//mecari/keihan:pitch_pattern",
+        "//mecari/keihan:two_stage_analyzer",
         "//mecari/output_annotation:non_trivial_spans",
         "//mecari/pitch_accent:accent_trellis_viz",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
@@ -88,9 +93,12 @@ cc_test(
     name = "mecari_web_demo_core_test",
     srcs = ["mecari_web_demo_core_test.cc"],
     data = [
+        "//mecari/keihan/testdata:keihan.model",
+        "//mecari/keihan/testdata:tokyo.model",
     ],
     deps = [
         ":mecari_web_demo_core",
+        "//mecari:filesystem",
         "//mecari:input_normalization",
         "//mecari:japanese_lattice_mecari",
         "//mecari:japanese_model_linear_cc_fbs",
@@ -99,6 +107,7 @@ cc_test(
         "//mecari:util",
         "//mecari/pron_converter:pron_aligner_data",
         "//mecari/pron_converter:pron_aligner_data_cc_fbs",
+        "//mecari/testing:get_runfiles_dir",
         "//mecari/testing:mecari_test_main",
         "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/log:check",
@@ -226,9 +235,28 @@ js_test_suite(
 )
 
 ts_library(
+    name = "keihan_pitch",
+    srcs = ["keihan_pitch.ts"],
+)
+
+ts_library(
+    name = "keihan_pitch_test_lib",
+    testonly = True,
+    srcs = ["keihan_pitch_test.ts"],
+    deps = [":keihan_pitch"],
+)
+
+js_test_suite(
+    name = "keihan_pitch_test",
+    entry_point = "keihan_pitch_test.ts",
+    test_lib = ":keihan_pitch_test_lib",
+)
+
+ts_library(
     name = "index_ts",
     srcs = ["index.ts"],
     deps = [
+        ":keihan_pitch",
         ":mecari_ruby",
         ":ruby_renderer",
         "@subako_nlp//subako_nlp/text_lattice/webcomponents/subako_nlp_text_lattice",

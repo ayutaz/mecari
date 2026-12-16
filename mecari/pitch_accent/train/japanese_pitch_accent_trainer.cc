@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -126,6 +127,10 @@ void AccentStructuredLearningInstance::ThreadSafeInit() {
 
   using FE = JapaneseAccentFeatureExtractor;
   FE::EdgeFeatures edge_features;
+  // Keihan-type lexical accent edge features are extracted only for
+  // Keihan-type models, as in `ScoreEdge()`.
+  const AccentSystem accent_system =
+      analyzer_->accent_feature_extractor()->accent_system();
   auto index_features = [&]() {
     for (const std::string& feature : edge_features) {
       analyzer_->indexer()->id(feature);
@@ -140,13 +145,15 @@ void AccentStructuredLearningInstance::ThreadSafeInit() {
         const size_t num_fvs = label.feature_vectors_size();
         for (size_t i = 0; i < num_fvs; ++i) {
           if (!label.is_allowed(i)) continue;
-          bool phrase_start = DecodeAccentPhraseStart(i);
-          uint8_t type = DecodeAccentDownPitch(i);
-          if (phrase_start || type > 0) {
-            states.push_back(JapaneseAccentState(phrase_start, type, false));
+          const JapaneseAccentLabel accent = DecodeAccentLabel(i);
+          // As in `BuildAccentViterbiTrellis()`: `AfterDownPitch()` comes
+          // only from the high-onset `(phrase_start=false, type=0)`
+          // candidate.
+          if (accent.phrase_start || accent.type > 0 || accent.low_onset) {
+            states.push_back(JapaneseAccentState(accent));
           } else {
-            states.push_back(JapaneseAccentState(false, 0, false));
-            states.push_back(JapaneseAccentState(false, 0, true));
+            states.push_back(JapaneseAccentState(accent));
+            states.push_back(JapaneseAccentState::AfterDownPitch());
           }
         }
         std::sort(states.begin(), states.end());
@@ -165,7 +172,7 @@ void AccentStructuredLearningInstance::ThreadSafeInit() {
         for (JapaneseAccentState cstate : curr_states) {
           if (pstate.CanTransitionTo(cstate)) {
             analyzer_->accent_feature_extractor()->ExtractEdgeFeatures(
-                prev_it, pstate, it, cstate, edge_features);
+                prev_it, pstate, it, cstate, edge_features, accent_system);
             index_features();
           }
         }
@@ -184,7 +191,7 @@ void AccentStructuredLearningInstance::ThreadSafeInit() {
         if (can_transition) {
           analyzer_->accent_feature_extractor()->ExtractEdgeFeatures(
               prev_it, pstate, first_null, JapaneseAccentState::Null(),
-              edge_features);
+              edge_features, accent_system);
           index_features();
         }
       }
@@ -198,8 +205,8 @@ void AccentStructuredLearningInstance::ThreadSafeInit() {
         }
         if (can_transition) {
           analyzer_->accent_feature_extractor()->ExtractEdgeFeatures(
-              last_null, JapaneseAccentState::Null(), it, cstate,
-              edge_features);
+              last_null, JapaneseAccentState::Null(), it, cstate, edge_features,
+              accent_system);
           index_features();
         }
       }
@@ -300,6 +307,10 @@ void AccentStructuredLearningInstance::DecodeEdges() {
 
   using FE = JapaneseAccentFeatureExtractor;
   FE::EdgeFeatures oracle_edge_features;
+  // Keihan-type lexical accent edge features are extracted only for
+  // Keihan-type models, as in `ScoreEdge()`.
+  const AccentSystem accent_system =
+      analyzer_->accent_feature_extractor()->accent_system();
   FE::EdgeFeatures pred_edge_features;
 
   // Accumulates edge gradient: +1 for oracle features, -1 for predicted.
@@ -328,9 +339,11 @@ void AccentStructuredLearningInstance::DecodeEdges() {
         }
         if (*oracle_from != *pred_from || *oracle_to != *pred_to) {
           analyzer_->accent_feature_extractor()->ExtractEdgeFeatures(
-              from_it, *oracle_from, to_it, *oracle_to, oracle_edge_features);
+              from_it, *oracle_from, to_it, *oracle_to, oracle_edge_features,
+              accent_system);
           analyzer_->accent_feature_extractor()->ExtractEdgeFeatures(
-              from_it, *pred_from, to_it, *pred_to, pred_edge_features);
+              from_it, *pred_from, to_it, *pred_to, pred_edge_features,
+              accent_system);
           push_gradient(oracle_edge_features, 1.0f);
           push_gradient(pred_edge_features, -1.0f);
         }

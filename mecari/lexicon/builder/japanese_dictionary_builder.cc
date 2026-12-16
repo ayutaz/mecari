@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -53,7 +54,8 @@ absl::Status JapaneseDictionaryBuilder::Add(const Token& token) {
   RET_CHECK(!token.pron_parts(0).pron().empty())
       << SingleLineUtf8TextProto(token);
 
-  // Populate surface, pron, lex_accent_type, cost, lid and rid.
+  // Populate surface, pron, lex_accent_type, keihan_lex_accent, cost, lid and
+  // rid.
   Token normalized;
   normalized.set_surface(token.surface());
   for (const auto& pron_part : token.pron_parts()) {
@@ -62,6 +64,8 @@ absl::Status JapaneseDictionaryBuilder::Add(const Token& token) {
     normalized_pron_part.set_pron(pron_part.pron());
     *(normalized_pron_part.mutable_lex_accent_type()) =
         pron_part.lex_accent_type();
+    *(normalized_pron_part.mutable_keihan_lex_accent()) =
+        pron_part.keihan_lex_accent();
     if (!pron_part.spelling().empty()) {
       RET_CHECK(IsStructurallyValidUtf8(pron_part.spelling()));
       normalized_pron_part.set_spelling(pron_part.spelling());

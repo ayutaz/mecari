@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,12 +15,14 @@
 
 #include "mecari/lexicon/builder/japanese_pronunciation_list_data_builder.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/container/inlined_vector.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -34,6 +37,7 @@
 #include "google/protobuf/repeated_ptr_field.h"
 #include "marisa/base.h"
 #include "mecari/corpus.pb.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/lexicon/japanese_pronunciation_codebook.h"
 #include "mecari/lexicon/japanese_pronunciation_list_data.lite.fbs.h"
 #include "subako_nlp/hamlex/builder/shrunk_array_builder.h"
@@ -56,8 +60,28 @@ absl::Status EncodePronPart(const mecari::Token::PronPart& part,
   }
   for (const uint32_t lex_accent : part.lex_accent_type()) {
     RET_CHECK_LE(lex_accent + kJapanesePronunciationMaxCode + 1, 255);
+    // Larger values denote Keihan-type accents.
+    RET_CHECK_LT(lex_accent, kKeihanLexicalAccentLexiconOffset) << part.pron();
     const uint8_t encoded = lex_accent + kJapanesePronunciationMaxCode + 1;
     out += static_cast<char>(encoded);
+  }
+  // Keihan-type accents follow, as `kKeihanLexicalAccentLexiconOffset + code`
+  // in code order. Tokyo-type lexicons have none and encode as before.
+  if (!part.keihan_lex_accent().empty()) {
+    absl::InlinedVector<uint8_t, 4> codes;
+    for (const auto& accent : part.keihan_lex_accent()) {
+      RET_CHECK_LE(accent.type(), kMaxKeihanLexicalAccentType) << part.pron();
+      codes.push_back(KeihanLexicalAccentCode(
+          {.low_onset = accent.low_onset(),
+           .type = static_cast<uint8_t>(accent.type())}));
+    }
+    absl::c_sort(codes);
+    codes.erase(std::unique(codes.begin(), codes.end()), codes.end());
+    for (const uint8_t code : codes) {
+      const uint32_t value = kKeihanLexicalAccentLexiconOffset + code;
+      RET_CHECK_LE(value + kJapanesePronunciationMaxCode + 1, 255);
+      out += static_cast<char>(value + kJapanesePronunciationMaxCode + 1);
+    }
   }
   if (!part.spelling().empty()) {
     out += static_cast<char>(kJapanesePronunciationSpellingSeparator);

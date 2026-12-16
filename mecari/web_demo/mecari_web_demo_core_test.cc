@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -38,6 +39,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "lzma.h"
+#include "mecari/filesystem.h"
 #include "mecari/input_normalization.h"
 #include "mecari/japanese_lattice_mecari.h"
 #include "mecari/japanese_model_linear.lite.fbs.h"
@@ -45,6 +47,7 @@
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/pron_converter/pron_aligner_data.h"
 #include "mecari/pron_converter/pron_aligner_data.lite.fbs.h"
+#include "mecari/testing/get_runfiles_dir.h"
 #include "mecari/util.h"
 #include "protobuf-matchers/protocol-buffer-matchers.h"
 #include "unicode/edits.h"
@@ -831,6 +834,197 @@ TEST(MecariWebDemoEngineTest, FineGrainedVsCoarseAndForeignScriptAlignment) {
     EXPECT_EQ(spans[1].pronunciation, "あん");
     EXPECT_FALSE(spans[1].is_foreign_script);
   }
+}
+
+WebDemoPronPart AccentedPart(absl::string_view pron, bool phrase_start,
+                             bool low_onset, uint8_t type) {
+  WebDemoPronPart part;
+  part.pronunciation = std::string(pron);
+  part.has_accent = true;
+  part.phrase_start = phrase_start;
+  part.low_onset = low_onset;
+  part.accent_type = type;
+  return part;
+}
+
+// Keihan-type fields (A6): 箸を使う。 = 箸(^Lはし)を(お)使う(^つかう)。{sil-m}
+TEST(MecariWebDemoKeihanTest, PopulateKeihanPitch) {
+  std::vector<WebDemoToken> tokens(4);
+  tokens[0].pron_parts = {AccentedPart("はし", true, true, 0)};
+  tokens[1].pron_parts = {AccentedPart("お", false, false, 0)};
+  tokens[2].pron_parts = {AccentedPart("つかう", true, false, 0)};
+  WebDemoPronPart pause;
+  pause.pronunciation = "sil-m";
+  tokens[3].pron_parts = {pause};
+  ABSL_ASSERT_OK(PopulateKeihanPitch(tokens));
+  EXPECT_EQ(tokens[0].pron_parts[0].pitch, "LL");
+  EXPECT_TRUE(tokens[0].pron_parts[0].low_onset);
+  EXPECT_EQ(tokens[1].pron_parts[0].pitch, "H");
+  EXPECT_TRUE(tokens[1].pron_parts[0].low_onset);  // the phrase register
+  EXPECT_EQ(tokens[2].pron_parts[0].pitch, "HHH");
+  EXPECT_FALSE(tokens[2].pron_parts[0].low_onset);
+  EXPECT_EQ(tokens[3].pron_parts[0].pitch, "");
+  EXPECT_FALSE(tokens[3].pron_parts[0].low_onset);
+}
+
+// Moras are counted as in `CountMoras` (small kana join the previous mora).
+TEST(MecariWebDemoKeihanTest, PopulateKeihanPitchCountsMoras) {
+  std::vector<WebDemoToken> tokens(2);
+  tokens[0].pron_parts = {AccentedPart("きょー", true, false, 1)};
+  tokens[1].pron_parts = {AccentedPart("わ", false, false, 0)};
+  ABSL_ASSERT_OK(PopulateKeihanPitch(tokens));
+  EXPECT_EQ(tokens[0].pron_parts[0].pitch, "HL");
+  EXPECT_EQ(tokens[1].pron_parts[0].pitch, "L");
+}
+
+TEST(MecariWebDemoKeihanTest, PopulateKeihanPitchRejectsLowOnsetNucleus1) {
+  std::vector<WebDemoToken> tokens(1);
+  tokens[0].pron_parts = {AccentedPart("あめ", true, true, 1)};
+  EXPECT_THAT(PopulateKeihanPitch(tokens),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+// Two-stage analysis (A7) with the tiny models of mecari/keihan/testdata.
+std::string ReadKeihanTestModel(absl::string_view name) {
+  std::string bytes;
+  CHECK_OK(filesystem::GetContents(
+      ::mecari::testing::GetDataDependencyFilepath(
+          absl::StrCat("mecari/mecari/keihan/testdata/", name)),
+      &bytes, /*is_binary=*/true));
+  return bytes;
+}
+
+class MecariWebDemoTwoStageTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    ABSL_ASSERT_OK(
+        engine_.LoadModelBytes("tokyo", ReadKeihanTestModel("tokyo.model")));
+    ABSL_ASSERT_OK(
+        engine_.LoadModelBytes("keihan", ReadKeihanTestModel("keihan.model")));
+  }
+
+  MecariWebDemoEngine engine_;
+};
+
+// Stage 1's tokens (with their offsets) and pronunciations, stage 2's accents
+// and the Keihan-type fields.
+TEST_F(MecariWebDemoTwoStageTest, KeihanAccentsOnStage1Tokens) {
+  ABSL_ASSERT_OK_AND_ASSIGN(
+      const WebDemoAnalysisResult result,
+      engine_.AnalyzeTwoStage("tokyo", "keihan", "雨が降る。"));
+  EXPECT_TRUE(result.has_pitch_accent);
+  EXPECT_TRUE(result.has_keihan_fields);
+  EXPECT_FALSE(result.two_stage_fell_back);
+  ASSERT_EQ(result.tokens.size(), 4);
+  EXPECT_EQ(result.tokens[0].surface, "雨");
+  EXPECT_EQ(result.tokens[0].orig_byte_end, 3);
+  const WebDemoPronPart& ame = result.tokens[0].pron_parts[0];
+  EXPECT_EQ(ame.pronunciation, "あめ");
+  EXPECT_TRUE(ame.phrase_start);
+  EXPECT_TRUE(ame.low_onset);  // 雨(^Lあめ!)
+  EXPECT_EQ(ame.accent_type, 2);
+  EXPECT_EQ(ame.pitch, "LH");
+  EXPECT_EQ(result.tokens[1].pron_parts[0].pitch, "L");
+}
+
+// Stage 2 reads 侍郎 as じろう: stage 1's じろー with the rule-converted
+// accent (3 moras, heiban -> L0).
+TEST_F(MecariWebDemoTwoStageTest, FallsBackToRuleConversion) {
+  ABSL_ASSERT_OK_AND_ASSIGN(
+      const WebDemoAnalysisResult result,
+      engine_.AnalyzeTwoStage("tokyo", "keihan", "侍郎だ。"));
+  EXPECT_TRUE(result.has_keihan_fields);
+  EXPECT_TRUE(result.two_stage_fell_back);
+  ASSERT_EQ(result.tokens.size(), 3);
+  const WebDemoPronPart& jiro = result.tokens[0].pron_parts[0];
+  EXPECT_EQ(jiro.pronunciation, "じろー");
+  EXPECT_TRUE(jiro.low_onset);
+  EXPECT_EQ(jiro.accent_type, 0);
+  EXPECT_EQ(jiro.pitch, "LLL");
+  EXPECT_EQ(result.tokens[1].pron_parts[0].pitch, "H");
+}
+
+TEST_F(MecariWebDemoTwoStageTest, RejectsWrongModels) {
+  EXPECT_THAT(engine_.AnalyzeTwoStage("keihan", "keihan", "雨が降る。"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(engine_.AnalyzeTwoStage("tokyo", "missing", "雨が降る。"),
+              StatusIs(absl::StatusCode::kNotFound));
+}
+
+// The two-stage result keeps stage 1's lattices (stage 1 is analyzed once).
+TEST_F(MecariWebDemoTwoStageTest, TwoStageKeepsStage1Lattices) {
+  ABSL_ASSERT_OK_AND_ASSIGN(const WebDemoAnalysisResult tokyo,
+                            engine_.Analyze("tokyo", "雨が降る。"));
+  ABSL_ASSERT_OK_AND_ASSIGN(
+      const WebDemoAnalysisResult result,
+      engine_.AnalyzeTwoStage("tokyo", "keihan", "雨が降る。"));
+  EXPECT_EQ(result.lattice_json, tokyo.lattice_json);
+  EXPECT_EQ(result.accent_lattice_json, tokyo.accent_lattice_json);
+}
+
+// Converter mode (E3, `mecari_analyze_main --keihan`): stage 1's tokens and
+// pronunciations with the accents converted by the learned converter. The
+// expected accents are those of `mecari_analyze_main --keihan` with the same
+// model: 雨(^あ!め)が(が)降る(^Lふる!)。{sil-m}, from the Tokyo-type
+// 雨(^あ!め)が(が)降る(^ふ!る)。{sil-m}.
+TEST_F(MecariWebDemoTwoStageTest, KeihanConvertedKeepsStage1Tokens) {
+  ABSL_ASSERT_OK_AND_ASSIGN(const WebDemoAnalysisResult tokyo,
+                            engine_.Analyze("tokyo", "雨が降る。"));
+  ABSL_ASSERT_OK_AND_ASSIGN(
+      const WebDemoAnalysisResult result,
+      engine_.AnalyzeKeihanConverted("tokyo", "雨が降る。"));
+  EXPECT_FALSE(tokyo.has_keihan_fields);
+  EXPECT_TRUE(result.has_pitch_accent);
+  EXPECT_TRUE(result.has_keihan_fields);
+  EXPECT_FALSE(result.two_stage_fell_back);
+  EXPECT_EQ(result.normalized_text, tokyo.normalized_text);
+  EXPECT_EQ(result.lattice_json, tokyo.lattice_json);
+  EXPECT_EQ(result.accent_lattice_json, tokyo.accent_lattice_json);
+  ASSERT_EQ(result.tokens.size(), tokyo.tokens.size());
+  for (size_t i = 0; i < result.tokens.size(); ++i) {
+    EXPECT_EQ(result.tokens[i].surface, tokyo.tokens[i].surface);
+    EXPECT_EQ(result.tokens[i].orig_byte_begin,
+              tokyo.tokens[i].orig_byte_begin);
+    EXPECT_EQ(result.tokens[i].orig_byte_end, tokyo.tokens[i].orig_byte_end);
+    ASSERT_EQ(result.tokens[i].pron_parts.size(),
+              tokyo.tokens[i].pron_parts.size());
+    for (size_t j = 0; j < result.tokens[i].pron_parts.size(); ++j) {
+      EXPECT_EQ(result.tokens[i].pron_parts[j].pronunciation,
+                tokyo.tokens[i].pron_parts[j].pronunciation);
+    }
+  }
+  ASSERT_EQ(result.tokens.size(), 4);
+  const WebDemoPronPart& ame = result.tokens[0].pron_parts[0];
+  EXPECT_TRUE(ame.phrase_start);
+  EXPECT_FALSE(ame.low_onset);
+  EXPECT_EQ(ame.accent_type, 1);
+  EXPECT_EQ(ame.pitch, "HL");
+  EXPECT_EQ(result.tokens[1].pron_parts[0].pitch, "L");
+  const WebDemoPronPart& furu = result.tokens[2].pron_parts[0];
+  EXPECT_TRUE(furu.phrase_start);
+  EXPECT_TRUE(furu.low_onset);
+  EXPECT_EQ(furu.accent_type, 2);
+  EXPECT_EQ(furu.pitch, "LH");
+  // Tokyo-type 降る(^ふ!る) in the plain analysis.
+  EXPECT_FALSE(tokyo.tokens[2].pron_parts[0].low_onset);
+  EXPECT_EQ(tokyo.tokens[2].pron_parts[0].accent_type, 1);
+  EXPECT_EQ(tokyo.tokens[2].pron_parts[0].pitch, "");
+  EXPECT_EQ(result.tokens[3].pron_parts[0].pronunciation, "sil-m");
+  EXPECT_EQ(result.tokens[3].pron_parts[0].pitch, "");
+}
+
+TEST_F(MecariWebDemoTwoStageTest, KeihanConvertedEmptyInput) {
+  ABSL_ASSERT_OK_AND_ASSIGN(const WebDemoAnalysisResult result,
+                            engine_.AnalyzeKeihanConverted("tokyo", "  "));
+  EXPECT_TRUE(result.tokens.empty());
+  EXPECT_EQ(result.trailing_whitespace, "  ");
+}
+
+TEST_F(MecariWebDemoTwoStageTest, KeihanConvertedRejectsWrongModels) {
+  EXPECT_THAT(engine_.AnalyzeKeihanConverted("keihan", "雨が降る。"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(engine_.AnalyzeKeihanConverted("missing", "雨が降る。"),
+              StatusIs(absl::StatusCode::kNotFound));
 }
 
 }  // namespace

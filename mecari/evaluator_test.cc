@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -178,6 +179,54 @@ TEST(EvaluatorTest, EvaluateAllTest) {
             .value();
     EXPECT_EQ(1, cmatrix.exact());
   }
+}
+
+// Keihan-type register is a phrase property: it is compared on phrase-start
+// parts only.
+TEST(EvaluatorTest, KeihanRegisterComparedOnPhraseStartOnly) {
+  // 空(^?そら)を(お): `low` sets the register of the phrase start,
+  // `particle_low` that of the continuation part.
+  const auto make = [](bool low, bool particle_low) {
+    AnnotatedSentence s = MakeSentence({"空", "を"}, {"そら", "お"});
+    auto* head = s.mutable_tokens(0)->mutable_pron_parts(0)->mutable_accent();
+    head->set_begin_group(true);
+    head->set_low_onset(low);
+    s.mutable_tokens(1)->mutable_pron_parts(0)->mutable_accent()->set_low_onset(
+        particle_low);
+    return s;
+  };
+
+  EXPECT_EQ(
+      1, Evaluate(make(true, true), make(true, true), SEGMENTATION_PRON_ACCENT)
+             .value()
+             .exact());
+  // Only the phrase-start register differs: a mismatch.
+  EXPECT_EQ(
+      0, Evaluate(make(true, true), make(false, true), SEGMENTATION_PRON_ACCENT)
+             .value()
+             .exact());
+  EXPECT_EQ(0, Evaluate(make(false, false), make(true, false),
+                        SEGMENTATION_PRON_ACCENT)
+                   .value()
+                   .exact());
+  // Only the continuation register differs: not compared.
+  EXPECT_EQ(
+      1, Evaluate(make(true, true), make(true, false), SEGMENTATION_PRON_ACCENT)
+             .value()
+             .exact());
+  // Accent-free metrics ignore the register.
+  EXPECT_EQ(1, Evaluate(make(true, true), make(false, true), SEGMENTATION_PRON)
+                   .value()
+                   .exact());
+
+  TrainingCorpus oracle, predicted;
+  *oracle.add_sentences() = make(true, true);
+  *predicted.add_sentences() = make(false, true);
+  EXPECT_EQ(MispredictedOracleSentences(oracle, predicted,
+                                        /*ignore_accents=*/false)
+                .value()
+                .sentences_size(),
+            1);
 }
 
 TEST(EvaluatorTest, CompTest) {

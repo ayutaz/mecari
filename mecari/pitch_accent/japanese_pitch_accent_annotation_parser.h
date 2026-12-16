@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -25,6 +26,7 @@
 #include "google/protobuf/repeated_ptr_field.h"
 #include "mecari/corpus.pb.h"
 #include "mecari/japanese_pron_and_lex_accent.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 
 namespace mecari {
 
@@ -87,9 +89,11 @@ absl::Status ParsePronWithInlineAccents(
 absl::Status ValidateSingleDownPitchPerAccentPhrase(
     const google::protobuf::RepeatedPtrField<Token::PronPart>& pron_parts);
 
-// Checks that the down-pitch (!) is not placed on ん, ー, or っ.
+// Checks that the down-pitch (!) is not placed on ん, ー, or っ (Tokyo-type).
+// Keihan-type accents may put the down-pitch on these moras.
 absl::Status ValidateDownPitchMoras(
-    const google::protobuf::RepeatedPtrField<Token::PronPart>& pron_parts);
+    const google::protobuf::RepeatedPtrField<Token::PronPart>& pron_parts,
+    AccentSystem accent_system = AccentSystem::kTokyo);
 
 // Validates that lexical accents are in-bounds
 absl::Status ValidateLexicalAccentBounds(const PronAndLexAccents& part);

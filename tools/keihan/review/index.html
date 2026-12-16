@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 The Mecari Keihan fork contributors. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>京阪アクセント 確認ページ</title>
+<link rel="stylesheet" href="review.css?v=e1">
+</head>
+<body>
+<header>
+  <h1>京阪アクセント 確認ページ</h1>
+  <div id="progress">読み込み中…</div>
+  <div class="legend">
+    <span class="mora H">高</span> 高い（上）　<span class="mora L">低</span> 低い（下）　／　違う場合は音をクリックすると高低が切り替わります　／　<b>｜</b> は句の区切り
+    <div>区切りは「違う」を押した後、音と音の間をクリックして直せます。</div>
+    <div>句＝ひと続きの高低で言うまとまり。例：今日は｜会社休みや</div>
+  </div>
+</header>
+<main id="main">
+  <p id="loadmsg"></p>
+  <p>確認する項目ファイルを選んでください（自動で読み込めなかった場合）：<input type="file" id="file" accept=".jsonl,.json,.txt"></p>
+</main>
+<footer>
+  <button id="prev">← 前へ</button>
+  <button id="next">次へ →</button>
+  <button id="clear">このファイルの保存済み判定を消す</button>
+  <button id="save" class="primary">結果を保存（review_results.json をダウンロード）</button>
+</footer>
+<script src="review.js?v=e1"></script>
+</body>
+</html>

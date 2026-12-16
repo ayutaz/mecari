@@ -1,0 +1,83 @@
+{
+ "created_at": "2026-12-15T14:55:43Z",
+ "user_evaluated": false,
+ "note": "ユーザーは確認・評価をしないと決めたため、事前に決めた機械的な関門で生成元を選ぶ（controller の判断）。",
+ "thresholds": {
+  "max_copy_rate": 0.3,
+  "min_marker_rate": 0.7,
+  "max_mismatches": 0
+ },
+ "markers": [
+  "や（文末）",
+  "ねん",
+  "やん",
+  "へん",
+  "ひん",
+  "はる"
+ ],
+ "copy_rule": "変換課題で、空白と句読点を除いた出力が入力の標準語文と同じなら写し",
+ "pilot": {
+  "codex": [
+   "c2-pilot-convert-v1",
+   "c2-pilot-free-v1"
+  ],
+  "gpt-oss-120b": [
+   "c2-pilot-convert-v1",
+   "c2-pilot-free-v1"
+  ],
+  "qwen3-swallow-32b": [
+   "c2-pilot-convert-v1",
+   "c2-pilot-free-v1"
+  ],
+  "gemma-4": [
+   "c2-pilot-convert-v1",
+   "c2-pilot-free-v1"
+  ]
+ },
+ "generators": {
+  "codex": {
+   "n_convert": 7,
+   "copies": 0,
+   "copy_rate": 0.0,
+   "n_all": 10,
+   "with_marker": 7,
+   "marker_rate": 0.7,
+   "mismatches": 0,
+   "status": "pass"
+  },
+  "gpt-oss-120b": {
+   "n_convert": 7,
+   "copies": 0,
+   "copy_rate": 0.0,
+   "n_all": 10,
+   "with_marker": 6,
+   "marker_rate": 0.6,
+   "mismatches": 0,
+   "status": "fail"
+  },
+  "qwen3-swallow-32b": {
+   "n_convert": 7,
+   "copies": 1,
+   "copy_rate": 0.14285714285714285,
+   "n_all": 10,
+   "with_marker": 4,
+   "marker_rate": 0.4,
+   "mismatches": 0,
+   "status": "fail"
+  },
+  "gemma-4": {
+   "n_convert": 7,
+   "copies": 1,
+   "copy_rate": 0.14285714285714285,
+   "n_all": 10,
+   "with_marker": 6,
+   "marker_rate": 0.6,
+   "mismatches": 0,
+   "status": "fail"
+  }
+ },
+ "passing": [
+  "codex"
+ ],
+ "regenerate": []
+}

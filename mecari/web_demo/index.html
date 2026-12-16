@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Modified 2026 by The Mecari Keihan fork contributors. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8">
@@ -75,6 +76,11 @@
               <circle cx="8" cy="11.45" r="0.8" fill="currentColor"/>
             </svg>
           </button>
+          <label id="keihan-control" class="mecari-keihan-toggle"
+                 title="Keihan-type (Kyoto–Osaka) pitch accent, converted from the Tokyo-type accents of a pitch model">
+            <input type="checkbox" id="keihan-checkbox" name="keihan" value="1">
+            <span><span lang="ja">京阪式</span> Keihan</span>
+          </label>
         </div>
 
         <div class="mecari-composer__editor">
@@ -188,6 +194,18 @@
 
           <mecari-ruby id="ruby-output" class="mecari-ruby-display"></mecari-ruby>
         </section>
+        <section id="keihan-section" class="mecari-card mecari-hidden" aria-label="Keihan pitch">
+          <div class="mecari-card__header mecari-keihan-header">
+            <h2 class="mecari-card__title">Keihan pitch <span lang="ja">（京阪式の高低）</span></h2>
+            <span class="mecari-keihan-legend" aria-hidden="true">
+              <span class="mecari-keihan-mora mecari-keihan-mora--high">H</span> high
+              <span class="mecari-keihan-mora mecari-keihan-mora--low">L</span> low
+              <span class="mecari-keihan-legend__phrase">|</span> phrase
+              <span class="mecari-keihan-legend__low-onset">L</span> low onset (<span lang="ja">低起</span>)
+            </span>
+          </div>
+          <div id="keihan-pitch-output" class="mecari-keihan-pitch" lang="ja"></div>
+        </section>
 
         <div id="internals-bar" class="mecari-internals-bar mecari-hidden">
           <button type="button" id="internals-toggle-btn" class="mecari-internals-toggle"
@@ -253,6 +271,10 @@
       </div>
     </main>
 
+    <footer id="mecari-license-footer" class="mecari-license-footer mecari-column">
+      <p>Keihan (京阪式) converter: derived from <a href="https://ja.wiktionary.org/">ja.wiktionary</a> contributors' entries, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Dictionary data: UniDic (BSD-3-Clause). See <a href="NOTICE.txt">NOTICE</a> and <a href="LICENSE-DATA.md">LICENSE-DATA</a>.</p>
+    </footer>
+
     <dialog id="model-help-dialog" class="mecari-dialog" aria-labelledby="model-help-title">
       <div class="mecari-dialog__header">
         <h2 id="model-help-title" class="mecari-dialog__title">About model variants</h2>
@@ -315,6 +337,12 @@
         </p>
         <p class="mecari-dialog__text">
           All models target Tokyo Standard Japanese (標準語).
+        </p>
+        <p class="mecari-dialog__text">
+          With a pitch model, the <span lang="ja">京阪式</span> Keihan toggle converts the predicted
+          Tokyo-type accents to Keihan-type (Kyoto–Osaka) ones with a learned converter built into the
+          demo (no extra download), and shows the high (H) and low (L) pitch of each mora in colour.
+          The Output ruby then shows plain kana, without the Tokyo-type pitch marks.
         </p>
       </div>
     </dialog>

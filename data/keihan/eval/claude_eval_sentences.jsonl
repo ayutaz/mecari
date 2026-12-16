@@ -1,0 +1,100 @@
+{"id": "ce001", "text": "今日は会社休みや。", "reading": "きょーわかいしゃやすみや", "tags": ["final_ya", "sino", "special_mora"], "focus": ["今日"], "source": "claude", "train_forbidden": true}
+{"id": "ce002", "text": "駅前のラーメン屋、水曜日は定休日や。", "reading": "えきまえのらーめんやすいよーびわてーきゅーびや", "tags": ["final_ya", "loanword", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce003", "text": "それ、ほんまの話や。", "reading": "それほんまのはなしや", "tags": ["final_ya", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce004", "text": "次の電車は八時半や。", "reading": "つぎのでんしゃわはちじはんや", "tags": ["final_ya", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce005", "text": "この紅茶、めっちゃええ匂いや。", "reading": "このこーちゃめっちゃえーにおいや", "tags": ["final_ya", "kansai_word", "sino", "special_mora"], "focus": ["紅茶"], "source": "claude", "train_forbidden": true}
+{"id": "ce006", "text": "自転車はあっちの駐輪場や。", "reading": "じてんしゃわあっちのちゅーりんじょーや", "tags": ["final_ya", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce007", "text": "このシャツ、まだ一回も着てへんさらや。", "reading": "このしゃつまだいっかいもきてへんさらや", "tags": ["final_ya", "loanword", "kansai_word", "neg_hen"], "source": "claude", "train_forbidden": true}
+{"id": "ce008", "text": "心配せんでも大丈夫や。", "reading": "しんぱいせんでもだいじょーぶや", "tags": ["final_ya", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce009", "text": "テレビ、修理に出してるとこや。", "reading": "てれびしゅーりにだしてるとこや", "tags": ["final_ya", "loanword", "sino", "special_mora"], "focus": ["修理"], "source": "claude", "train_forbidden": true}
+{"id": "ce010", "text": "そんなん、余計なお世話や。", "reading": "そんなんよけーなおせわや", "tags": ["final_ya", "sino", "special_mora"], "focus": ["余計"], "source": "claude", "train_forbidden": true}
+{"id": "ce011", "text": "ほな、ちょうどええわ。", "reading": "ほなちょーどえーわ", "tags": ["final_wa", "kansai_word", "special_mora"], "focus": ["ちょうど"], "source": "claude", "train_forbidden": true}
+{"id": "ce012", "text": "新しいパソコン、ちょうど届いたとこや。", "reading": "あたらしーぱそこんちょーどとどいたとこや", "tags": ["final_ya", "loanword", "special_mora"], "focus": ["ちょうど"], "source": "claude", "train_forbidden": true}
+{"id": "ce013", "text": "昨日からずっと頭痛いねん。", "reading": "きのーからずっとあたまいたいねん", "tags": ["final_nen"], "source": "claude", "train_forbidden": true}
+{"id": "ce014", "text": "うちのおかん、料理めっちゃうまいねん。", "reading": "うちのおかんりょーりめっちゃうまいねん", "tags": ["final_nen", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce015", "text": "最近、残業ばっかりでしんどいねん。", "reading": "さいきんざんぎょーばっかりでしんどいねん", "tags": ["final_nen", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce016", "text": "スマホの電池、すぐ切れるねん。", "reading": "すまほのでんちすぐきれるねん", "tags": ["final_nen", "loanword", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce017", "text": "部屋の整理、早よせなあかんねん。", "reading": "へやのせーりはよせなあかんねん", "tags": ["final_nen", "kansai_word", "sino", "special_mora"], "focus": ["整理"], "source": "claude", "train_forbidden": true}
+{"id": "ce018", "text": "なんでかわからんけど眠たいねん。", "reading": "なんでかわからんけどねむたいねん", "tags": ["final_nen"], "source": "claude", "train_forbidden": true}
+{"id": "ce019", "text": "弟、コーヒー飲まれへんねん。", "reading": "おとーとこーひーのまれへんねん", "tags": ["final_nen", "neg_hen", "loanword"], "source": "claude", "train_forbidden": true}
+{"id": "ce020", "text": "ほんまはもっと話したかってん。", "reading": "ほんまわもっとはなしたかってん", "tags": ["final_ten", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce021", "text": "先週な、部長にめっちゃ怒られてん。", "reading": "せんしゅーなぶちょーにめっちゃおこられてん", "tags": ["final_ten", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce022", "text": "宿題、まだ終わってへんねん。", "reading": "しゅくだいまだおわってへんねん", "tags": ["final_nen", "neg_hen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce023", "text": "エアコン壊れて部屋暑いねん。", "reading": "えあこんこわれてへやあついねん", "tags": ["final_nen", "loanword"], "source": "claude", "train_forbidden": true}
+{"id": "ce024", "text": "明日から東京に出張やねん。", "reading": "あしたからとーきょーにしゅっちょーやねん", "tags": ["final_nen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce025", "text": "自分でもようわからんねん。", "reading": "じぶんでもよーわからんねん", "tags": ["final_nen", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce026", "text": "それ、昨日言うたやん。", "reading": "それきのーゆーたやん", "tags": ["final_yan"], "source": "claude", "train_forbidden": true}
+{"id": "ce027", "text": "その帽子、めっちゃええやん。", "reading": "そのぼーしめっちゃえーやん", "tags": ["final_yan", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce028", "text": "ほら、やっぱり雨降ってきたやん。", "reading": "ほらやっぱりあめふってきたやん", "tags": ["final_yan"], "source": "claude", "train_forbidden": true}
+{"id": "ce029", "text": "結局、全部食べてもーたやん。", "reading": "けっきょくぜんぶたべてもーたやん", "tags": ["final_yan", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce030", "text": "傘持っていかなあかんかったやん。", "reading": "かさもっていかなあかんかったやん", "tags": ["final_yan", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce031", "text": "自分、さっきおらんかったやん。", "reading": "じぶんさっきおらんかったやん", "tags": ["final_yan", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce032", "text": "その時計、中古やったやん。", "reading": "そのとけーちゅーこやったやん", "tags": ["final_yan", "sino", "special_mora"], "focus": ["中古"], "source": "claude", "train_forbidden": true}
+{"id": "ce033", "text": "予約したって言うてたやん。", "reading": "よやくしたってゆーてたやん", "tags": ["final_yan", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce034", "text": "新幹線、もう出てもーてるやん。", "reading": "しんかんせんもーでてもーてるやん", "tags": ["final_yan", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce035", "text": "このパン、めっちゃ安いやんか。", "reading": "このぱんめっちゃやすいやんか", "tags": ["final_yan", "loanword", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce036", "text": "せやから、最初からそう言うてるやん。", "reading": "せやからさいしょからそーゆーてるやん", "tags": ["final_yan", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce037", "text": "ほな、先に帰るわ。", "reading": "ほなさきにかえるわ", "tags": ["final_wa", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce038", "text": "もうちょっと辛抱しいや。", "reading": "もーちょっとしんぼーしいや", "tags": ["kansai_word", "request", "sino", "special_mora"], "focus": ["辛抱"], "source": "claude", "train_forbidden": true}
+{"id": "ce039", "text": "そんなん、よう言わんわ。", "reading": "そんなんよーいわんわ", "tags": ["final_wa", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce040", "text": "明日、病院行ってくるわ。", "reading": "あしたびょーいんいってくるわ", "tags": ["final_wa", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce041", "text": "あの映画、ほんまおもろかったわ。", "reading": "あのえーがほんまおもろかったわ", "tags": ["final_wa", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce042", "text": "ちょっとコンビニ寄ってくわ。", "reading": "ちょっとこんびによってくわ", "tags": ["final_wa", "loanword"], "source": "claude", "train_forbidden": true}
+{"id": "ce043", "text": "ごめん、まだ用意できてへんわ。", "reading": "ごめんまだよーいできてへんわ", "tags": ["final_wa", "neg_hen", "sino", "special_mora"], "focus": ["用意"], "source": "claude", "train_forbidden": true}
+{"id": "ce044", "text": "財布どこに置いたか忘れてもーたわ。", "reading": "さいふどこにおいたかわすれてもーたわ", "tags": ["final_wa", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce045", "text": "この荷物、えらい重たいわ。", "reading": "このにもつえらいおもたいわ", "tags": ["final_wa", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce046", "text": "雨やし、週末はどこも行かへん。", "reading": "あめやししゅーまつわどこもいかへん", "tags": ["neg_hen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce047", "text": "バス、なかなかけえへんなあ。", "reading": "ばすなかなかけーへんなー", "tags": ["neg_hen", "loanword"], "source": "claude", "train_forbidden": true}
+{"id": "ce048", "text": "あいつ、全然電話に出えへん。", "reading": "あいつぜんぜんでんわにでーへん", "tags": ["neg_hen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce049", "text": "そんな高いもん、よう買わへん。", "reading": "そんなたかいもんよーかわへん", "tags": ["neg_hen", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce050", "text": "何回言うても聞かへんねん。", "reading": "なんかいゆーてもきかへんねん", "tags": ["neg_hen", "final_nen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce051", "text": "あのおっちゃん、ちっとも笑わへんな。", "reading": "あのおっちゃんちっともわらわへんな", "tags": ["neg_hen", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce052", "text": "もう疲れたし、何もせえへん。", "reading": "もーつかれたしなにもせーへん", "tags": ["neg_hen"], "source": "claude", "train_forbidden": true}
+{"id": "ce053", "text": "雨の日はタクシー全然つかまらへん。", "reading": "あめのひわたくしーぜんぜんつかまらへん", "tags": ["neg_hen", "loanword", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce054", "text": "鍵かかってて、ドアあかへん。", "reading": "かぎかかっててどああかへん", "tags": ["neg_hen", "loanword"], "source": "claude", "train_forbidden": true}
+{"id": "ce055", "text": "そんなん、別に気にせんでええで。", "reading": "そんなんべつにきにせんでえーで", "tags": ["final_de", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce056", "text": "朝なかなか起きひんねん。", "reading": "あさなかなかおきひんねん", "tags": ["neg_hin", "final_nen"], "source": "claude", "train_forbidden": true}
+{"id": "ce057", "text": "お金、ちょっとだけ足りひん。", "reading": "おかねちょっとだけたりひん", "tags": ["neg_hin"], "source": "claude", "train_forbidden": true}
+{"id": "ce058", "text": "こんな難しいの、うちにはできひんわ。", "reading": "こんなむずかしーのうちにわできひんわ", "tags": ["neg_hin", "final_wa", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce059", "text": "怖い映画は見いひんことにしてんねん。", "reading": "こわいえーがわみーひんことにしてんねん", "tags": ["neg_hin", "final_nen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce060", "text": "最初はその話、全然信じひんかった。", "reading": "さいしょわそのはなしぜんぜんしんじひんかった", "tags": ["neg_hin", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce061", "text": "時間足りひんから急がなあかん。", "reading": "じかんたりひんからいそがなあかん", "tags": ["neg_hin", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce062", "text": "一人では何もできひんかってん。", "reading": "ひとりでわなにもできひんかってん", "tags": ["neg_hin", "final_ten"], "source": "claude", "train_forbidden": true}
+{"id": "ce063", "text": "先生、もう帰りはったで。", "reading": "せんせーもーかえりはったで", "tags": ["haru", "final_de", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce064", "text": "お隣さん、来月引っ越しはるねんて。", "reading": "おとなりさんらいげつひっこしはるねんて", "tags": ["haru", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce065", "text": "部長はいつも駅まで歩いてはる。", "reading": "ぶちょーわいつもえきまであるいてはる", "tags": ["haru", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce066", "text": "あのおばちゃん、毎朝掃除してはるわ。", "reading": "あのおばちゃんまいあさそーじしてはるわ", "tags": ["haru", "final_wa", "kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce067", "text": "社長、新しい車買いはってん。", "reading": "しゃちょーあたらしーくるまかいはってん", "tags": ["haru", "final_ten", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce068", "text": "おばあちゃん、なんて言うてはった？", "reading": "おばーちゃんなんてゆーてはった", "tags": ["haru", "question"], "source": "claude", "train_forbidden": true}
+{"id": "ce069", "text": "店長さん、明日は休みはるらしいわ。", "reading": "てんちょーさんあしたわやすみはるらしーわ", "tags": ["haru", "final_wa", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce070", "text": "先輩がお昼おごってくれはってん。", "reading": "せんぱいがおひるおごってくれはってん", "tags": ["haru", "final_ten", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce071", "text": "お医者さんが薬出してくれはった。", "reading": "おいしゃさんがくすりだしてくれはった", "tags": ["haru", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce072", "text": "お客さん、もう来てはるで。", "reading": "おきゃくさんもーきてはるで", "tags": ["haru", "final_de"], "source": "claude", "train_forbidden": true}
+{"id": "ce073", "text": "あの人、ほんまによう喋りはるなあ。", "reading": "あのひとほんまによーしゃべりはるなー", "tags": ["haru", "kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce074", "text": "この古い傘、もうほかしといて。", "reading": "このふるいかさもーほかしといて", "tags": ["kansai_word", "request"], "source": "claude", "train_forbidden": true}
+{"id": "ce075", "text": "机の上の本、なおしといてや。", "reading": "つくえのうえのほんなおしといてや", "tags": ["kansai_word", "request"], "source": "claude", "train_forbidden": true}
+{"id": "ce076", "text": "それ、なんぼしたん？", "reading": "それなんぼしたん", "tags": ["kansai_word", "question"], "source": "claude", "train_forbidden": true}
+{"id": "ce077", "text": "飴ちゃん一個いる？", "reading": "あめちゃんいっこいる", "tags": ["kansai_word", "question"], "source": "claude", "train_forbidden": true}
+{"id": "ce078", "text": "人のもん、勝手にいらわんといて。", "reading": "ひとのもんかってにいらわんといて", "tags": ["kansai_word", "request"], "source": "claude", "train_forbidden": true}
+{"id": "ce079", "text": "あの子、ほんまに動物が好きやねん。", "reading": "あのこほんまにどーぶつがすきやねん", "tags": ["kansai_word", "final_nen", "sino", "special_mora"], "focus": ["動物"], "source": "claude", "train_forbidden": true}
+{"id": "ce080", "text": "雨も降ってるし、しゃあないなあ。", "reading": "あめもふってるししゃーないなー", "tags": ["kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce081", "text": "マクドでちょっと休憩していこか。", "reading": "まくどでちょっときゅーけーしていこか", "tags": ["kansai_word", "loanword", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce082", "text": "駅前のモータープールに車停めたで。", "reading": "えきまえのもーたーぷーるにくるまとめたで", "tags": ["kansai_word", "loanword", "final_de"], "source": "claude", "train_forbidden": true}
+{"id": "ce083", "text": "晩ご飯、豚まんにしよか。", "reading": "ばんごはんぶたまんにしよか", "tags": ["kansai_word", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce084", "text": "脇腹こそばいから、やめてえや。", "reading": "わきばらこそばいからやめてーや", "tags": ["kansai_word", "request"], "source": "claude", "train_forbidden": true}
+{"id": "ce085", "text": "あの子、ほんまにいちびりやなあ。", "reading": "あのこほんまにいちびりやなー", "tags": ["kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce086", "text": "プリンようけあるから、好きなだけ食べや。", "reading": "ぷりんよーけあるからすきなだけたべや", "tags": ["kansai_word", "loanword", "request"], "source": "claude", "train_forbidden": true}
+{"id": "ce087", "text": "えらいけったいな服着てるなあ。", "reading": "えらいけったいなふくきてるなー", "tags": ["kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce088", "text": "ちゃうちゃう、そっちの道ちゃうって。", "reading": "ちゃうちゃうそっちのみちちゃうって", "tags": ["kansai_word"], "source": "claude", "train_forbidden": true}
+{"id": "ce089", "text": "はよ行かな、電車に間に合わへん。", "reading": "はよいかなでんしゃにまにあわへん", "tags": ["kansai_word", "neg_hen", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce090", "text": "この前の試験、ぼちぼちやったわ。", "reading": "このまえのしけんぼちぼちやったわ", "tags": ["kansai_word", "final_wa", "sino"], "source": "claude", "train_forbidden": true}
+{"id": "ce091", "text": "忘れっぽいから、メモしといてな。", "reading": "わすれっぽいからめもしといてな", "tags": ["special_mora", "loanword", "request"], "focus": ["忘れっぽい"], "source": "claude", "train_forbidden": true}
+{"id": "ce092", "text": "あいつ、ほんまに怒りっぽいねん。", "reading": "あいつほんまにおこりっぽいねん", "tags": ["special_mora", "final_nen", "kansai_word"], "focus": ["怒りっぽい"], "source": "claude", "train_forbidden": true}
+{"id": "ce093", "text": "マンションの管理会社に電話したわ。", "reading": "まんしょんのかんりかいしゃにでんわしたわ", "tags": ["special_mora", "sino", "loanword", "final_wa"], "focus": ["管理"], "source": "claude", "train_forbidden": true}
+{"id": "ce094", "text": "コーヒーとケーキ、どっちにする？", "reading": "こーひーとけーきどっちにする", "tags": ["loanword", "question"], "source": "claude", "train_forbidden": true}
+{"id": "ce095", "text": "エレベーター、今日も点検中やって。", "reading": "えれべーたーきょーもてんけんちゅーやって", "tags": ["loanword", "sino", "special_mora"], "focus": ["今日"], "source": "claude", "train_forbidden": true}
+{"id": "ce096", "text": "飽きっぽい性格やから続かへんねん。", "reading": "あきっぽいせーかくやからつずかへんねん", "tags": ["special_mora", "neg_hen", "final_nen", "sino"], "focus": ["飽きっぽい"], "source": "claude", "train_forbidden": true}
+{"id": "ce097", "text": "レシート、ちゃんと財布に入れときや。", "reading": "れしーとちゃんとさいふにいれときや", "tags": ["loanword", "sino", "request"], "source": "claude", "train_forbidden": true}
+{"id": "ce098", "text": "この部屋、ちょっとほこりっぽいなあ。", "reading": "このへやちょっとほこりっぽいなー", "tags": ["special_mora"], "focus": ["ほこりっぽい"], "source": "claude", "train_forbidden": true}
+{"id": "ce099", "text": "そんなみみっちいこと言いなや。", "reading": "そんなみみっちーこといーなや", "tags": ["special_mora", "kansai_word"], "focus": ["みみっちい"], "source": "claude", "train_forbidden": true}
+{"id": "ce100", "text": "ほんで、結局どないしたん？", "reading": "ほんでけっきょくどないしたん", "tags": ["kansai_word", "question", "sino"], "source": "claude", "train_forbidden": true}

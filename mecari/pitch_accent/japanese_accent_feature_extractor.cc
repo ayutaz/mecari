@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -41,6 +42,7 @@
 #include "mecari/japanese_moras.h"
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/japanese_util.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/pitch_accent/accent_label.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.lite.fbs.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_config.lite.fbs.h"
@@ -122,11 +124,17 @@ absl::StatusOr<AccentLabelFeatures> GetAccentLabelFeatures(
     JapaneseLatticeMecari* lattice,
     const std::vector<JapaneseNodeMecari*>& nodes, std::size_t index,
     std::size_t subnode_index, absl::Span<const absl::string_view> moras,
-    const int question_node_index) {
+    const int question_node_index, AccentSystem accent_system) {
   const JapaneseNodeMecari* node = nodes[index];
   const auto& subnode = node->subnodes[subnode_index];
   AccentLabelFeatures features;
   const int num_moras = moras.size();
+  // Keihan-type lexical accents (`KL:`) are features of Keihan-type models
+  // only. They mirror the Tokyo-type ones (`LA:`, `NM:<n>_LEX:<t>`), with the
+  // register (H/L) in the value.
+  const KeihanLexicalAccents keihan_lex_accents =
+      accent_system == AccentSystem::kKeihan ? subnode.keihan_lex_accents()
+                                             : KeihanLexicalAccents();
 
   if (question_node_index > 0) {
     AddQuestionFeautres(nodes, index, subnode_index, question_node_index,
@@ -166,6 +174,32 @@ absl::StatusOr<AccentLabelFeatures> GetAccentLabelFeatures(
     }
   }
 
+  // Keihan-type: the register alone (once per register), then the same
+  // positions as `LA:` with the register.
+  {
+    bool has_register[2] = {false, false};
+    for (const KeihanLexicalAccent accent : keihan_lex_accents) {
+      has_register[accent.low_onset] = true;
+    }
+    if (has_register[0]) features.emplace_back("KL:H");
+    if (has_register[1]) features.emplace_back("KL:L");
+  }
+  for (const KeihanLexicalAccent accent : keihan_lex_accents) {
+    const absl::string_view reg = accent.low_onset ? "L" : "H";
+    const int type = accent.type;
+    if (type == 0) {
+      features.emplace_back(absl::StrCat("KL:", reg, "0"));
+    } else if (type == num_moras) {
+      features.emplace_back(absl::StrCat("KL:", reg, "-1"));
+    } else if (type == num_moras - 1 && num_moras >= 2) {
+      features.emplace_back(absl::StrCat(
+          "KL:", reg, "-2_", moras[num_moras - 2], moras[num_moras - 1]));
+    } else if (type == num_moras - 2 && num_moras >= 3) {
+      features.emplace_back(absl::StrCat(
+          "KL:", reg, "-3_", moras[num_moras - 3], moras[num_moras - 2]));
+    }
+  }
+
   // Each mora
   for (std::size_t i = 0; i < num_moras; ++i) {
     features.emplace_back(absl::StrCat("M-", num_moras - i, ":", moras[i]));
@@ -187,6 +221,14 @@ absl::StatusOr<AccentLabelFeatures> GetAccentLabelFeatures(
     if (lex_accent_type > moras.size()) continue;
     features.emplace_back(
         absl::StrCat(nm_feature, "_LEX", ":", lex_accent_type));
+  }
+  // Keihan-type labels ("H0", "L2", ...) within the pron.
+  absl::InlinedVector<std::string, 2> keihan_labels;
+  for (const KeihanLexicalAccent accent : keihan_lex_accents) {
+    if (accent.type > moras.size()) continue;
+    keihan_labels.push_back(KeihanLexicalAccentToString(accent));
+    features.emplace_back(
+        absl::StrCat(nm_feature, "_KL:", keihan_labels.back()));
   }
   features.emplace_back(nm_feature);
 
@@ -303,6 +345,13 @@ absl::StatusOr<AccentLabelFeatures> GetAccentLabelFeatures(
                                        "_", left_pron_features[0]));
     features.emplace_back(absl::StrCat(nm_feature, "_LEX", ":", lex_accent_type,
                                        "_", right_pron_features[0]));
+  }
+  // Keihan-type label x Pron
+  for (const std::string& label : keihan_labels) {
+    features.emplace_back(
+        absl::StrCat(nm_feature, "_KL:", label, "_", left_pron_features[0]));
+    features.emplace_back(
+        absl::StrCat(nm_feature, "_KL:", label, "_", right_pron_features[0]));
   }
 
   // W x Pron
@@ -569,6 +618,35 @@ absl::string_view FormatLexAccentTransitionFeature(
   return absl::string_view(buf, p - buf);
 }
 
+char* AppendKeihanLexicalAccent(char* p, KeihanLexicalAccent accent) {
+  *p++ = accent.low_onset ? 'L' : 'H';
+  return AppendUint(p, accent.type);
+}
+
+// The Keihan-type counterpart of `FormatLexAccentTransitionFeature`, e.g.
+// "KL:2/L2/<state>:1/H0/<state>".
+absl::string_view FormatKeihanLexAccentTransitionFeature(
+    char (&buf)[64], size_t from_mora_count, KeihanLexicalAccent from_accent,
+    JapaneseAccentState from_state, size_t to_mora_count,
+    KeihanLexicalAccent to_accent, JapaneseAccentState to_state) {
+  char* p = buf;
+  *p++ = 'K';
+  *p++ = 'L';
+  *p++ = ':';
+  p = AppendUint(p, from_mora_count);
+  *p++ = '/';
+  p = AppendKeihanLexicalAccent(p, from_accent);
+  *p++ = '/';
+  p = AppendUint(p, from_state.id());
+  *p++ = ':';
+  p = AppendUint(p, to_mora_count);
+  *p++ = '/';
+  p = AppendKeihanLexicalAccent(p, to_accent);
+  *p++ = '/';
+  p = AppendUint(p, to_state.id());
+  return absl::string_view(buf, p - buf);
+}
+
 constexpr size_t kMaxCachedMoras = 7;
 constexpr size_t kMaxCachedLexMoras = 5;
 
@@ -625,17 +703,27 @@ constexpr size_t kNumCachedLexMoraStates =
 constexpr size_t kNumCachedUniqueStates =
     NumCachedMoraStatesForMoraCount(kMaxCachedMoras);
 
-constexpr int GetCachedUniqueStateIndex(JapaneseAccentState state) {
-  constexpr size_t kMaxRegular =
-      JapaneseAccentState::NumRegularStatesForMoraCount(kMaxCachedMoras);
-  if (state.id() < kMaxRegular) return state.id();
-  if (state.is_after_down_pitch()) {
-    return static_cast<int>(kMaxRegular);
+// The local position of `state` among the cached states of a subnode with
+// `mora_count` moras: regular states by their dense candidate index
+// (`dense_index()`, which is below `NumRegularStatesForMoraCount(mora_count)`
+// exactly for `type <= mora_count`, both registers), then `AfterDownPitch()`,
+// then `Null()` (only if `with_null`). Returns -1 for states not in the cache.
+constexpr int GetCachedLocalStateIndex(size_t mora_count,
+                                       JapaneseAccentState state,
+                                       bool with_null) {
+  const int num_regular = static_cast<int>(
+      JapaneseAccentState::NumRegularStatesForMoraCount(mora_count));
+  if (state.is_regular()) {
+    const int dense = state.dense_index();
+    return dense < num_regular ? dense : -1;
   }
-  if (state.is_null()) {
-    return static_cast<int>(kMaxRegular) + 1;
-  }
+  if (state.is_after_down_pitch()) return num_regular;
+  if (with_null && state.is_null()) return num_regular + 1;
   return -1;
+}
+
+constexpr int GetCachedUniqueStateIndex(JapaneseAccentState state) {
+  return GetCachedLocalStateIndex(kMaxCachedMoras, state, /*with_null=*/true);
 }
 
 constexpr std::array<JapaneseAccentState, kNumCachedUniqueStates>
@@ -644,7 +732,7 @@ MakeCachedUniqueStates() {
   constexpr size_t kMaxRegular =
       JapaneseAccentState::NumRegularStatesForMoraCount(kMaxCachedMoras);
   for (size_t s = 0; s < kMaxRegular; ++s) {
-    states[s] = JapaneseAccentState(static_cast<uint8_t>(s));
+    states[s] = JapaneseAccentState::FromDenseIndex(static_cast<uint8_t>(s));
   }
   states[kMaxRegular] = JapaneseAccentState::AfterDownPitch();
   states[kMaxRegular + 1] = JapaneseAccentState::Null();
@@ -654,17 +742,10 @@ MakeCachedUniqueStates() {
 constexpr int GetCachedMoraStateIndex(size_t mora_count,
                                       JapaneseAccentState state) {
   if (mora_count > kMaxCachedMoras) return -1;
-  const int base = kCachedMoraStateBaseOffsets[mora_count];
-  const size_t num_regular =
-      JapaneseAccentState::NumRegularStatesForMoraCount(mora_count);
-  if (state.id() < num_regular) return base + state.id();
-  if (state.is_after_down_pitch()) {
-    return base + static_cast<int>(num_regular);
-  }
-  if (state.is_null()) {
-    return base + static_cast<int>(num_regular) + 1;
-  }
-  return -1;
+  const int local_state =
+      GetCachedLocalStateIndex(mora_count, state, /*with_null=*/true);
+  if (local_state < 0) return -1;
+  return kCachedMoraStateBaseOffsets[mora_count] + local_state;
 }
 
 constexpr int GetCachedLexMoraStateIndex(size_t mora_count, uint8_t lex_accent,
@@ -673,16 +754,9 @@ constexpr int GetCachedLexMoraStateIndex(size_t mora_count, uint8_t lex_accent,
       lex_accent > mora_count) {
     return -1;
   }
-  const size_t num_regular =
-      JapaneseAccentState::NumRegularStatesForMoraCount(mora_count);
-  int local_state = -1;
-  if (state.id() < num_regular) {
-    local_state = state.id();
-  } else if (state.is_after_down_pitch()) {
-    local_state = static_cast<int>(num_regular);
-  } else {
-    return -1;
-  }
+  const int local_state =
+      GetCachedLocalStateIndex(mora_count, state, /*with_null=*/false);
+  if (local_state < 0) return -1;
   const int num_states =
       static_cast<int>(NumCachedLexStatesForMoraCount(mora_count));
   return kCachedLexMoraStateBaseOffsets[mora_count] + lex_accent * num_states +
@@ -735,6 +809,11 @@ MakeCachedLexMoraStates() {
 }  // namespace
 
 struct JapaneseAccentFeatureExtractor::EdgeWeightCache {
+  // Whether the weights of low-onset states are cached. Only Keihan-type
+  // models have low-onset states; for Tokyo-type models their entries are
+  // left unset (and never read, see `ScoreEdge()`), which keeps the start-up
+  // cost the same as before low-onset states existed.
+  bool has_low_onset_states = false;
   float mora_state_weights[kNumCachedMoraStates][kNumCachedMoraStates];
   float lex_mora_state_weights[kNumCachedLexMoraStates]
                               [kNumCachedLexMoraStates];
@@ -782,7 +861,7 @@ void JapaneseAccentFeatureExtractor::set_feature_indexer(
 void JapaneseAccentFeatureExtractor::ExtractEdgeFeatures(
     const BaseJapaneseSubNode& from_subnode, JapaneseAccentState from_state,
     const BaseJapaneseSubNode& to_subnode, JapaneseAccentState to_state,
-    EdgeFeatures& edge_features) {
+    EdgeFeatures& edge_features, AccentSystem accent_system) {
   edge_features.clear();
 
   const size_t from_mora_count = LengthInMora(from_subnode.pron());
@@ -805,6 +884,19 @@ void JapaneseAccentFeatureExtractor::ExtractEdgeFeatures(
           lex_accent_to, to_state));
     }
   }
+
+  // 4. The same for Keihan-type lexical accents (Keihan-type models only).
+  if (accent_system == AccentSystem::kKeihan) {
+    for (const KeihanLexicalAccent from_accent :
+         from_subnode.keihan_lex_accents()) {
+      for (const KeihanLexicalAccent to_accent :
+           to_subnode.keihan_lex_accents()) {
+        edge_features.emplace_back(FormatKeihanLexAccentTransitionFeature(
+            buf, from_mora_count, from_accent, from_state, to_mora_count,
+            to_accent, to_state));
+      }
+    }
+  }
 }
 
 float JapaneseAccentFeatureExtractor::ScoreFeature(
@@ -824,12 +916,17 @@ JapaneseAccentFeatureExtractor::BuildEdgeWeightCache() const {
     return nullptr;
   }
   auto cache = std::make_unique<EdgeWeightCache>();
+  cache->has_low_onset_states = accent_system() == AccentSystem::kKeihan;
+  const auto skip = [&cache](JapaneseAccentState from, JapaneseAccentState to) {
+    return !cache->has_low_onset_states && (from.low_onset() || to.low_onset());
+  };
 
   static constexpr auto kUniqueStates = MakeCachedUniqueStates();
   float state_trans_weights[kNumCachedUniqueStates][kNumCachedUniqueStates];
   char buf[64];
   for (size_t i = 0; i < kUniqueStates.size(); ++i) {
     for (size_t j = 0; j < kUniqueStates.size(); ++j) {
+      if (skip(kUniqueStates[i], kUniqueStates[j])) continue;
       state_trans_weights[i][j] = ScoreFeature(FormatStateTransitionFeature(
           buf, kUniqueStates[i], kUniqueStates[j]));
     }
@@ -840,6 +937,7 @@ JapaneseAccentFeatureExtractor::BuildEdgeWeightCache() const {
     const auto& from = kMoraStates[i];
     for (size_t j = 0; j < kMoraStates.size(); ++j) {
       const auto& to = kMoraStates[j];
+      if (skip(from.state, to.state)) continue;
       cache->mora_state_weights[i][j] =
           state_trans_weights[from.unique_state_idx][to.unique_state_idx] +
           ScoreFeature(FormatMoraStateTransitionFeature(
@@ -852,6 +950,7 @@ JapaneseAccentFeatureExtractor::BuildEdgeWeightCache() const {
     const auto& from = kLexStates[i];
     for (size_t j = 0; j < kLexStates.size(); ++j) {
       const auto& to = kLexStates[j];
+      if (skip(from.state, to.state)) continue;
       cache->lex_mora_state_weights[i][j] =
           ScoreFeature(FormatLexAccentTransitionFeature(
               buf, from.mora, from.lex, from.state, to.mora, to.lex, to.state));
@@ -867,10 +966,11 @@ float JapaneseAccentFeatureExtractor::ScoreEdge(
     size_t to_mora_count, JapaneseAccentState to_state) const {
   char buf[64];
   float score = 0.0f;
+  const bool use_cache = edge_weight_cache_ != nullptr &&
+                         (edge_weight_cache_->has_low_onset_states ||
+                          (!from_state.low_onset() && !to_state.low_onset()));
   const int from_idx =
-      edge_weight_cache_ != nullptr
-          ? GetCachedMoraStateIndex(from_mora_count, from_state)
-          : -1;
+      use_cache ? GetCachedMoraStateIndex(from_mora_count, from_state) : -1;
   const int to_idx =
       from_idx >= 0 ? GetCachedMoraStateIndex(to_mora_count, to_state) : -1;
   if (from_idx >= 0 && to_idx >= 0) {
@@ -882,6 +982,21 @@ float JapaneseAccentFeatureExtractor::ScoreEdge(
             buf, from_mora_count, from_state, to_mora_count, to_state));
   }
 
+  // Keihan-type lexical accents (Keihan-type models only; not cached).
+  if (!from_subnode.keihan_lex_accents().empty() &&
+      !to_subnode.keihan_lex_accents().empty() &&
+      accent_system() == AccentSystem::kKeihan) {
+    for (const KeihanLexicalAccent from_accent :
+         from_subnode.keihan_lex_accents()) {
+      for (const KeihanLexicalAccent to_accent :
+           to_subnode.keihan_lex_accents()) {
+        score += ScoreFeature(FormatKeihanLexAccentTransitionFeature(
+            buf, from_mora_count, from_accent, from_state, to_mora_count,
+            to_accent, to_state));
+      }
+    }
+  }
+
   if (from_subnode.lex_accent_type().empty() ||
       to_subnode.lex_accent_type().empty()) {
     return score;
@@ -889,10 +1004,9 @@ float JapaneseAccentFeatureExtractor::ScoreEdge(
 
   for (const uint8_t lex_accent_from : from_subnode.lex_accent_type()) {
     const int lex_from_idx =
-        edge_weight_cache_ != nullptr
-            ? GetCachedLexMoraStateIndex(from_mora_count, lex_accent_from,
-                                         from_state)
-            : -1;
+        use_cache ? GetCachedLexMoraStateIndex(from_mora_count, lex_accent_from,
+                                               from_state)
+                  : -1;
     for (const uint8_t lex_accent_to : to_subnode.lex_accent_type()) {
       const int lex_to_idx = lex_from_idx >= 0
                                  ? GetCachedLexMoraStateIndex(
@@ -912,10 +1026,25 @@ float JapaneseAccentFeatureExtractor::ScoreEdge(
   return score;
 }
 
+namespace internal {
+
+void AppendAccentLabelFeatureKeyPrefix(std::uint8_t index, int num_moras,
+                                       std::string* key) {
+  const bool accent_phrase_begin = DecodeAccentPhraseStart(index);
+  const bool low_onset = DecodeAccentLowOnset(index);
+  const int down_pitch_pos = DecodeAccentDownPitch(index);
+  absl::StrAppend(
+      key, "AL:", accent_phrase_begin ? "^" : "", low_onset ? "L" : "",
+      down_pitch_pos == 0 ? down_pitch_pos : down_pitch_pos - num_moras - 1,
+      ":");
+}
+
+}  // namespace internal
+
 absl::Status JapaneseAccentFeatureExtractor::InitFeatureVectors(
     absl::Span<const absl::string_view> moras,
     JapaneseAccentPhraseBeginRule begin_rule, JapaneseLatticeMecari* lattice,
-    JapaneseNodeMecari::value_type* subnode) {
+    JapaneseNodeMecari::value_type* subnode, AccentSystem accent_system) {
   const int num_moras = moras.size();
   if (subnode->accent_label == nullptr) {
     subnode->accent_label = lattice->mutable_allocator()->New<AccentLabel>();
@@ -929,9 +1058,13 @@ absl::Status JapaneseAccentFeatureExtractor::InitFeatureVectors(
 
   auto* accent_label = subnode->accent_label;
   auto& feature_vectors = *accent_label->mutable_feature_vectors();
-  const std::size_t new_size = 2 * (num_moras + 1);
+  const std::size_t new_size = NumRegularStatesForMoraCount(num_moras);
 
-  const auto is_allowed = [moras, begin_rule](std::uint8_t i) -> bool {
+  const bool keihan = accent_system == AccentSystem::kKeihan;
+  const auto is_allowed = [moras, begin_rule, keihan](std::uint8_t i) -> bool {
+    const bool low_onset = DecodeAccentLowOnset(i);
+    // Low-onset (Keihan-type) candidates are not used by Tokyo-type models.
+    if (low_onset && !keihan) return false;
     switch (begin_rule) {
       case JapaneseAccentPhraseBeginRule::kAny:
         break;
@@ -943,7 +1076,14 @@ absl::Status JapaneseAccentFeatureExtractor::InitFeatureVectors(
         break;
     }
     const std::uint8_t down_pitch = DecodeAccentDownPitch(i);
-    return down_pitch == 0 || IsPossibleDownPitchMora(moras[down_pitch - 1]);
+    if (down_pitch == 0) return true;
+    // A low-onset phrase starts low, so it cannot fall right after its first
+    // mora (there is no L1).
+    if (low_onset && DecodeAccentPhraseStart(i) && down_pitch == 1) {
+      return false;
+    }
+    // Keihan-type accents may put the down-pitch on ん, ー and っ.
+    return keihan || IsPossibleDownPitchMora(moras[down_pitch - 1]);
   };
 
   feature_vectors.resize(new_size);
@@ -1003,8 +1143,8 @@ absl::Status JapaneseAccentFeatureExtractor::PopulateNodeAccentLabelFeatures(
     if (moras.empty()) continue;
     const int num_moras = moras.size();
 
-    ABSL_RETURN_IF_ERROR(
-        InitFeatureVectors(moras, begin_rule, lattice, &subnode))
+    ABSL_RETURN_IF_ERROR(InitFeatureVectors(moras, begin_rule, lattice,
+                                            &subnode, accent_system()))
         << "\nin [" << node->DebugString() << "] (subnode " << subnode_index
         << ")";
     if (!subnode.accent_label->has_nonnull_feature_vectors()) continue;
@@ -1013,7 +1153,7 @@ absl::Status JapaneseAccentFeatureExtractor::PopulateNodeAccentLabelFeatures(
         const auto features,
         GetAccentLabelFeatures(config_->version(), suffix_word_verbalizer_,
                                lattice, nodes, index, subnode_index, moras,
-                               question_node_index));
+                               question_node_index, accent_system()));
     subako_nlp::DebugFeatureVector* dfvec = nullptr;
 
     const std::size_t num_feature_vectors =
@@ -1026,14 +1166,11 @@ absl::Status JapaneseAccentFeatureExtractor::PopulateNodeAccentLabelFeatures(
       }
       fvec_buf.clear();
 
-      const bool accent_phrase_begin = DecodeAccentPhraseStart(i);
-      const int down_pitch_pos = DecodeAccentDownPitch(i);
+      std::string key_prefix;
+      internal::AppendAccentLabelFeatureKeyPrefix(i, num_moras, &key_prefix);
       for (const std::string& feature : features) {
         key.clear();
-        absl::StrAppend(&key, "AL:", accent_phrase_begin ? "^" : "",
-                        down_pitch_pos == 0 ? down_pitch_pos
-                                            : down_pitch_pos - num_moras - 1,
-                        ":", feature);
+        absl::StrAppend(&key, key_prefix, feature);
         const auto id = feature_indexer_->id(key);
         if (id != subako_nlp::IndexedFloatFeature::kInvalidIndex) {
           const float w = 1.0;

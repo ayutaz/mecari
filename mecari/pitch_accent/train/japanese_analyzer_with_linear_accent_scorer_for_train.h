@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -27,6 +28,7 @@
 #include "mecari/japanese_lattice_populator_resources.h"
 #include "mecari/japanese_moras.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/pitch_accent/japanese_allowed_accent_labels.h"
 #include "mecari/pitch_accent/japanese_analyzer_with_linear_accent_scorer.h"
 #include "subako_nlp/structured_perceptron/feature.h"
@@ -50,6 +52,10 @@ class JapaneseAnalyzerWithLinearAccentScorerForTrain
   // Pre-allocates all the accent labels and feature vectors.
   absl::Status AllocateAll(LatticeT* lattice,
                            const std::vector<NodeT*>& nodes) const {
+    const AccentSystem accent_system =
+        this->accent_feature_extractor_ != nullptr
+            ? this->accent_feature_extractor_->accent_system()
+            : AccentSystem::kTokyo;
     JapaneseAccentPhraseBeginRuleIterator begin_required_iterator;
     for (auto* node : nodes) {
       for (auto& subnode : node->subnodes) {
@@ -60,7 +66,7 @@ class JapaneseAnalyzerWithLinearAccentScorerForTrain
             SplitIntoMoras(subnode.pron());
         if (moras.empty()) continue;
         ABSL_RETURN_IF_ERROR(JapaneseAccentFeatureExtractor::InitFeatureVectors(
-            moras, begin_rule, lattice, &subnode));
+            moras, begin_rule, lattice, &subnode, accent_system));
       }
     }
     return absl::OkStatus();

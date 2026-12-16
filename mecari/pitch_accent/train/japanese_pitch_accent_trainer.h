@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -38,6 +39,8 @@
 #include "mecari/japanese_node_mecari.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.lite.fbs.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
+#include "mecari/pitch_accent/japanese_corpus_pitch_accent.h"
 #include "mecari/pitch_accent/train/japanese_analyzer_with_linear_accent_scorer_for_train.h"
 #include "mecari/trainer_common.h"
 #include "mecari/trainer_lattice_builder.h"
@@ -175,11 +178,19 @@ std::vector<const AnnotatedSentence*> GetPitchAccentExamples(
 std::vector<const AnnotatedSentence*> GetPitchAccentExamples(
     const std::vector<const AnnotatedSentence*>& examples);
 
+// `accent_system` is that of the pitch accent model being trained; it decides
+// whether down-pitches on ん, ー and っ are kept (see `ResegmentSentence()`).
+// Low-onset (`^L`) examples are an InvalidArgument error for a Tokyo-type
+// model.
 template <typename AnalyzerT>
 absl::Status ResegmentPitchAccentExamples(
     const AnalyzerT& analyzer,
     const std::vector<const AnnotatedSentence*>& accent_examples,
-    TrainingCorpus& output_corpus, TrainingCorpus& failed_output_corpus) {
+    TrainingCorpus& output_corpus, TrainingCorpus& failed_output_corpus,
+    AccentSystem accent_system = AccentSystem::kTokyo) {
+  for (const AnnotatedSentence* example : accent_examples) {
+    ABSL_RETURN_IF_ERROR(ValidateAccentRegister(*example, accent_system));
+  }
   const std::size_t num_inputs = accent_examples.size();
   std::vector<absl::StatusOr<TrainingCorpus>> outputs(num_inputs);
   std::vector<TrainingCorpus> failed_outputs(num_inputs);
@@ -188,11 +199,13 @@ absl::Status ResegmentPitchAccentExamples(
   {
     thread::BoundedBundle bundle(NumCPUs());
     for (std::size_t i = 0; i < num_inputs; ++i) {
-      bundle.Add([&outputs, &failed_outputs, &analyzer, &accent_examples, i]() {
+      bundle.Add([&outputs, &failed_outputs, &analyzer, &accent_examples, i,
+                  accent_system]() {
         TrainingCorpus output, failed_output;
-        auto status = ResegmentSentence(
-            analyzer, *accent_examples[i], /*summary_prefix=*/"",
-            /*fallback_without_accents=*/false, &output, &failed_output);
+        auto status = ResegmentSentence(analyzer, *accent_examples[i],
+                                        /*summary_prefix=*/"",
+                                        /*fallback_without_accents=*/false,
+                                        &output, &failed_output, accent_system);
         if (status.ok()) {
           outputs[i] = std::move(output);
           failed_outputs[i] = std::move(failed_output);
@@ -211,10 +224,11 @@ absl::Status ResegmentPitchAccentExamples(
 template <typename AnalyzerT, typename CorpusT>
 absl::Status GetAndResegmentPitchAccentExamples(
     const AnalyzerT& analyzer, const CorpusT& input_corpus,
-    TrainingCorpus& output_corpus, TrainingCorpus& failed_output_corpus) {
-  return ResegmentPitchAccentExamples(analyzer,
-                                      GetPitchAccentExamples(input_corpus),
-                                      output_corpus, failed_output_corpus);
+    TrainingCorpus& output_corpus, TrainingCorpus& failed_output_corpus,
+    AccentSystem accent_system = AccentSystem::kTokyo) {
+  return ResegmentPitchAccentExamples(
+      analyzer, GetPitchAccentExamples(input_corpus), output_corpus,
+      failed_output_corpus, accent_system);
 }
 
 }  // namespace mecari

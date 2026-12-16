@@ -1,0 +1,19 @@
+{
+ "pairs_total": 4212,
+ "pairs_train": 3362,
+ "pairs_heldout": 850,
+ "cv5_train": {
+  "n": 3362,
+  "label": 0.6683521713265913,
+  "register": 0.7861392028554431,
+  "nucleus": 0.8081499107674004,
+  "copy_tokyo_nucleus": 0.7251635930993456
+ },
+ "heldout": {
+  "n": 850,
+  "label": 0.6729411764705883,
+  "register": 0.7764705882352941,
+  "nucleus": 0.8235294117647058,
+  "copy_tokyo_nucleus": 0.7376470588235294
+ }
+}

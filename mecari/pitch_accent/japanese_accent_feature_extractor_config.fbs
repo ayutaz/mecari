@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -18,4 +19,7 @@ namespace mecari;
 
 table JapaneseAccentFeatureExtractorConfig {
   version:uint32;
+  // Pitch accent system (`mecari::AccentSystem`): 0 = Tokyo-type (the
+  // default, also for models without this field), 1 = Keihan-type.
+  accent_system:uint32;
 }

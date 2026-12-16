@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -96,9 +97,10 @@ class AccentLabel {
 
   int feature_vectors_size() const { return feature_vectors_.size(); }
 
+  // Inverse of `NumRegularStatesForMoraCount()`.
   std::size_t num_moras() const {
     if (feature_vectors_.empty()) return 0;
-    return feature_vectors_.size() / 2 - 1;
+    return feature_vectors_.size() / 4 - 1;
   }
 
   std::vector<absl::Span<subako_nlp::IndexedFloatFeature>>*
@@ -190,11 +192,22 @@ class AccentLabel {
     return DecodeAccentPhraseStart(oracle_index_ - 1);
   }
 
-  void set_predicted_accent(bool begin_group, std::int32_t type) {
-    predicted_index_ = EncodeAccentLabel(begin_group, type) + 1;
+  bool predicted_low_onset() const {
+    DCHECK(has_predicted_accent());
+    return DecodeAccentLowOnset(predicted_index_ - 1);
   }
-  void set_oracle_accent(bool begin_group, std::int32_t type) {
-    oracle_index_ = EncodeAccentLabel(begin_group, type) + 1;
+  bool oracle_low_onset() const {
+    DCHECK(has_oracle_accent());
+    return DecodeAccentLowOnset(oracle_index_ - 1);
+  }
+
+  void set_predicted_accent(bool begin_group, std::int32_t type,
+                            bool low_onset = false) {
+    predicted_index_ = EncodeAccentLabel(begin_group, type, low_onset) + 1;
+  }
+  void set_oracle_accent(bool begin_group, std::int32_t type,
+                         bool low_onset = false) {
+    oracle_index_ = EncodeAccentLabel(begin_group, type, low_onset) + 1;
   }
 
   void clear_predicted_type() { predicted_index_ = 0; }
@@ -219,12 +232,14 @@ class AccentLabel {
 
   std::optional<JapaneseAccentLabel> GetOracleAccent() const {
     if (!has_oracle_accent()) return std::nullopt;
-    return JapaneseAccentLabel{oracle_begin_group(), oracle_type()};
+    return JapaneseAccentLabel{oracle_begin_group(), oracle_type(),
+                               oracle_low_onset()};
   }
 
   std::optional<JapaneseAccentLabel> GetPredictedAccent() const {
     if (!has_predicted_accent()) return std::nullopt;
-    return JapaneseAccentLabel{predicted_begin_group(), predicted_type()};
+    return JapaneseAccentLabel{predicted_begin_group(), predicted_type(),
+                               predicted_low_onset()};
   }
 
   std::optional<JapaneseAccentLabel> GetAccent() const {
@@ -245,14 +260,11 @@ class AccentLabel {
   std::vector<absl::Span<subako_nlp::IndexedFloatFeature>> feature_vectors_;
   std::unique_ptr<SubNodeLinearAccentLabelDebug> debug_;
   float score_ = 0.0;
-  // Encodes `begin_group` and `type` in a single uint8.
+  // Encodes `begin_group`, `type` and `low_onset` in a single uint8: the
+  // dense candidate index (`EncodeAccentLabel()`) plus one.
   // `zero` value is reserved for undefined.
   std::uint8_t predicted_index_ = 0;
   std::uint8_t oracle_index_ = 0;
-
-  static std::uint8_t encode_accent(bool begin_group, int type) {
-    return static_cast<std::uint8_t>(2 * type + (begin_group ? 1 : 0));
-  }
 };
 
 // Stores oracle and predicted accent in a separate `accent_label` object.
@@ -290,8 +302,9 @@ struct JapaneseSubNodeAccentLabelData {
   }
 
   // `accent_label` must not be `nullptr`.
-  void set_oracle_accent(bool begin_group, std::uint8_t type) {
-    accent_label->set_oracle_accent(begin_group, type);
+  void set_oracle_accent(bool begin_group, std::uint8_t type,
+                         bool low_onset = false) {
+    accent_label->set_oracle_accent(begin_group, type, low_onset);
   }
 
   void allocate_accent_label(

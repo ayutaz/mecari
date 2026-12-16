@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -54,6 +55,62 @@ TEST(NormalizeJapaneseLexiconTest, MergesAccentsInMultipartProns) {
   )pb");
 
   EXPECT_THAT(NormalizeJapaneseLexicon(input),
+              IsOkAndHolds(EqualsProto(expected_output)));
+}
+
+// Entries that differ only in their Keihan-type lexical accents (e.g. rows of
+// different POS, whose MeCab info is removed) become one entry with the union
+// of the accents, like the Tokyo-type ones.
+TEST(NormalizeJapaneseLexiconTest, MergesKeihanLexAccents) {
+  const mecari::TextDictionary input = ParseTextProtoOrDie(R"pb(
+    entries {
+      surface: "あおい"
+      pron_parts {
+        pron: "あおい"
+        lex_accent_type: 0
+        keihan_lex_accent { type: 0 low_onset: true }
+      }
+      pos: "名詞"
+    }
+    entries {
+      surface: "あおい"
+      pron_parts {
+        pron: "あおい"
+        lex_accent_type: 2
+        keihan_lex_accent { type: 0 }
+      }
+      pos: "形容詞"
+    }
+    entries {
+      surface: "あおい"
+      pron_parts { pron: "あおい" lex_accent_type: 0 }
+      pos: "固有名詞"
+    }
+    entries {
+      surface: "あおい"
+      pron_parts {
+        pron: "あおい"
+        keihan_lex_accent { type: 0 low_onset: true }
+      }
+      pos: "名詞"
+    }
+  )pb");
+  const mecari::TextDictionary expected_output = ParseTextProtoOrDie(R"pb(
+    entries {
+      surface: "あおい"
+      pron_parts {
+        pron: "あおい"
+        lex_accent_type: [ 0, 2 ]
+        keihan_lex_accent { type: 0 }
+        keihan_lex_accent { type: 0 low_onset: true }
+      }
+    }
+  )pb");
+
+  EXPECT_THAT(NormalizeJapaneseLexicon(input,
+                                       NormalizeJapaneseLexiconOptions{
+                                           .remove_mecab_info = true,
+                                       }),
               IsOkAndHolds(EqualsProto(expected_output)));
 }
 

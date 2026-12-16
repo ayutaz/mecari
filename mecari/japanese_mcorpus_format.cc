@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -160,6 +161,8 @@ absl::Status ParseMcorpusSentence(const mcorpus::Cst::Line& line,
   LoadCstTokenVisitor visitor(sentence);
   for (const auto& cst_token : line.tokens)
     ABSL_RETURN_IF_ERROR(std::visit(visitor, cst_token));
+  // `^L` is annotated on phrase starts only.
+  PropagateAccentRegister(sentence);
   return absl::OkStatus();
 }
 

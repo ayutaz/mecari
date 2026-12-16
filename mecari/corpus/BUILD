@@ -1,4 +1,5 @@
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -33,6 +34,8 @@ cc_library(
         "//mecari:detokenizer",
         "//mecari:japanese_nodes_to_sentence",
         "//mecari:special_prons",
+        "//mecari/pitch_accent:japanese_accent_label",
+        "//mecari/pitch_accent:japanese_corpus_pitch_accent",
         "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
@@ -90,9 +93,22 @@ cc_library(
         "//mecari:detokenizer",
         "//mecari:japanese_moras",
         "//mecari:special_prons",
+        "//mecari/pitch_accent:japanese_accent_label",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
         "@abseil-cpp//absl/strings",
+    ],
+)
+
+cc_test(
+    name = "fix_ja_sentence_accents_test",
+    srcs = ["fix_ja_sentence_accents_test.cc"],
+    deps = [
+        ":fix_ja_sentence_accents",
+        "//mecari:corpus_cc_proto",
+        "//mecari/pitch_accent:japanese_accent_label",
+        "//mecari/testing:mecari_test_main",
+        "//mecari/testing:parse_text_proto",
     ],
 )
 
@@ -117,6 +133,7 @@ cc_test(
         "//mecari:japanese_analyzer_linear",
         "//mecari:japanese_analyzer_linear_file_loader",
         "//mecari:japanese_lattice_mecari",
+        "//mecari/pitch_accent:japanese_accent_label",
         "//mecari/testing:get_runfiles_dir",
         "//mecari/testing:mecari_test_main",
         "//mecari/testing:parse_text_proto",

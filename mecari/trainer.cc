@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -74,6 +75,7 @@
 #include "mecari/model.pb.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor.lite.fbs.h"
 #include "mecari/pitch_accent/japanese_accent_feature_extractor_data_manip.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
 #include "mecari/pitch_accent/train/japanese_pitch_accent_trainer.h"
 #include "mecari/pron_converter/pron_aligner_data_file_loader.h"
 #include "mecari/pron_type.h"
@@ -737,7 +739,11 @@ absl::Status Trainer::AddPitchAccentExamplesFromCommonCorpora(
 
   TrainingCorpus examples, failed_examples;
   ABSL_RETURN_IF_ERROR(GetAndResegmentPitchAccentExamples(
-      *analyzer_, *corpus, examples, failed_examples));
+      *analyzer_, *corpus, examples, failed_examples,
+      AccentSystemFromConfigValue(
+          japanese_trainer_spec_.pitch_accent_trainer_spec()
+              .japanese_accent_feature_extractor_config()
+              .accent_system())));
   LOG(INFO) << "Re-segmented "
             << strings::SimpleItoaWithCommas(examples.sentences_size())
             << " pitch accent " << (is_test ? "test" : "training")
@@ -777,7 +783,11 @@ absl::Status Trainer::AddPitchAccentOnlyExamples(bool is_test) {
 
   TrainingCorpus examples, failed_examples;
   ABSL_RETURN_IF_ERROR(GetAndResegmentPitchAccentExamples(
-      *analyzer_, *corpus, examples, failed_examples));
+      *analyzer_, *corpus, examples, failed_examples,
+      AccentSystemFromConfigValue(
+          japanese_trainer_spec_.pitch_accent_trainer_spec()
+              .japanese_accent_feature_extractor_config()
+              .accent_system())));
   LOG(INFO) << "Re-segmented "
             << strings::SimpleItoaWithCommas(examples.sentences_size())
             << " pitch accent " << (is_test ? "test" : "training")

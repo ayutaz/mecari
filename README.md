@@ -105,6 +105,44 @@ Try the interactive client-side WebAssembly demo at
 [`mecari/web_demo/README.md`](mecari/web_demo/README.md) for instructions on
 building and running it locally with Bazel.
 
+## Keihan-type accent (fork)
+
+This fork adds Keihan-type (京阪式, Kansai) pitch accents to
+`mecari_analyze_main`. A Tokyo-type pitch-accent model (`--model`, e.g.
+`mecari_prons_pitch.bin`) decides the segmentation and the pronunciations; its
+accents are then converted. Without the Keihan flags, the output is unchanged.
+
+```bash
+# Default Keihan-type analysis: the learned Tokyo-to-Keihan converter
+# (no second model needed; same as --keihan_mode=converter).
+mecari_analyze_main --model=mecari_prons_pitch.bin --keihan --input=in.txt --output=out.ltsv
+# Opt-in: a trained Keihan-type model as stage 2, falling back to the converter.
+mecari_analyze_main --model=mecari_prons_pitch.bin --keihan_accent_model=keihan.model ...
+# For comparison: the earlier rule table.
+mecari_analyze_main --model=mecari_prons_pitch.bin --keihan_mode=rules ...
+```
+
+LTSV output then has the columns `low_onset` and `pitch`. See
+[`docs/keihan/converter.md`](docs/keihan/converter.md) (in Japanese) for the
+converter, its accuracy and its limits, and the model card
+[`docs/keihan/MODEL_CARD.md`](docs/keihan/MODEL_CARD.md) (in Japanese, with an
+English summary) for the data, the evaluation, the known limits (no human has
+checked the Keihan accents) and the licenses. The converter weights and the rule
+table compiled into the binaries are derived from Wiktionary and are under
+CC BY-SA 4.0 (see `NOTICE` and
+[`data/keihan/LICENSE-DATA.md`](data/keihan/LICENSE-DATA.md)); the Keihan-type
+model for `--keihan_accent_model` is a CC BY-SA 4.0 Release asset.
+
+From Python, [`python/mecari_keihan`](python/mecari_keihan/README.md) runs
+`mecari_analyze_main` and returns the tokens as dicts with `low_onset` and
+`pitch` (`analyze("雨が降ってるねん")`). This fork's build of the web demo
+(`mecari/web_demo`, built as described in its README) has a 京阪式 Keihan
+toggle for the pitch models (converter mode, no extra download) that shows the
+H/L pitch of each mora in colour. The upstream demo linked above does not have
+it. Once this fork's demo is published from its `main` branch, it will be at
+[https://ayutaz.github.io/mecari/](https://ayutaz.github.io/mecari/) (not
+published yet).
+
 ## Building and Testing
 
 Mecari uses [Bazel] and requires a C++20 Clang toolchain.

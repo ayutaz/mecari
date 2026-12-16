@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -30,7 +31,10 @@ namespace node_debug_internal {
 
 void AppendSubNode(std::string* out, absl::string_view subnode_pron,
                    std::optional<JapaneseAccentLabel> accent) {
-  if (accent.has_value() && accent->phrase_start) *out += '^';
+  if (accent.has_value() && accent->phrase_start) {
+    *out += '^';
+    if (accent->low_onset) *out += 'L';  // Keihan-type low-onset register.
+  }
   if (accent.has_value() && accent->type > 0) {
     const auto moras = SplitIntoMoras(
         subnode_pron, MoraIterator::kYieldNonMoraAsIndividualCodePoints);

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Copyright 2026 Google LLC.
+# Modified 2026 by The Mecari Keihan fork contributors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -72,12 +73,16 @@ main() {
     "${bin_demo_dir}/index_js.js" \
     "${bin_demo_dir}/mecari_wasm/mecari_wasm_wrapper.js" \
     "${bin_demo_dir}/mecari_wasm/mecari_wasm_wrapper.wasm" "${out_dir}/"
+  # Attribution for data embedded in the WASM (Wiktionary-derived, CC BY-SA 4.0; UniDic, BSD).
+  cp -f "${repo_root}/NOTICE" "${out_dir}/NOTICE.txt"
+  cp -f "${repo_root}/data/keihan/LICENSE-DATA.md" "${out_dir}/LICENSE-DATA.md"
   chmod 0644 "${out_dir}/.nojekyll" "${out_dir}/index.html" \
     "${out_dir}/index.css" "${out_dir}/manifest.webmanifest" \
     "${out_dir}/icon.svg" "${out_dir}/icon-192.png" "${out_dir}/icon-512.png" \
     "${out_dir}/icon-maskable-512.png" "${out_dir}/apple-touch-icon.png" \
     "${out_dir}/index_js.js" "${out_dir}/sw.js" \
-    "${out_dir}/mecari_wasm_wrapper.js" "${out_dir}/mecari_wasm_wrapper.wasm"
+    "${out_dir}/mecari_wasm_wrapper.js" "${out_dir}/mecari_wasm_wrapper.wasm" \
+    "${out_dir}/NOTICE.txt" "${out_dir}/LICENSE-DATA.md"
 
   if [[ -n "${models_dir}" ]]; then
     [[ ! -L "${out_dir}/models" ]] || rm -f "${out_dir}/models"

@@ -1,0 +1,40 @@
+/* Copyright 2026 The Mecari Keihan fork contributors. SPDX-License-Identifier: Apache-2.0 */
+body{font-family:"Yu Gothic","Meiryo",sans-serif;margin:0;padding:0 1rem 5rem;background:#fafafa;color:#222}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ccc;padding:.5rem 0;z-index:2}
+h1{font-size:1.2rem;margin:.2rem 0}
+.card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0;max-width:46rem}
+.kind{font-size:.8rem;color:#666}
+.text{font-size:1.4rem;margin:.4rem 0;white-space:pre-wrap}
+.cand{margin:.8rem 0;padding:.5rem;border:2px solid transparent;border-radius:6px}
+.cand.chosen{border-color:#2e7d32;background:#f1f8f1}
+.label{font-weight:bold;margin-right:.5rem}
+.pitchrow{display:inline-flex;align-items:center;height:5rem;vertical-align:middle}
+.mora{display:inline-block;min-width:2.2rem;text-align:center;padding:.3rem .1rem;margin:0 2px;border-radius:4px;font-size:1.2rem;color:#fff}
+.mora.H{background:#d84315;transform:translateY(-1.1rem)}
+.mora.L{background:#1565c0;transform:translateY(1.1rem)}
+.editable .mora{cursor:pointer;outline:2px dashed #999}
+.legend{font-size:.85rem}
+.legend .mora{transform:none;min-width:1.6rem}
+button{font-size:1rem;padding:.5rem 1rem;margin:.2rem;border:1px solid #888;border-radius:6px;background:#eee;cursor:pointer}
+button.ok.on{background:#2e7d32;color:#fff}
+button.ng.on{background:#c62828;color:#fff}
+button.primary{background:#1565c0;color:#fff}
+footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ccc;padding:.4rem 1rem}
+textarea{width:100%;max-width:40rem;height:3.5rem}
+.fix{margin-top:.6rem;padding:.5rem;background:#fff8e1;border-radius:6px}
+.meta{font-size:.8rem;color:#777}
+.warn{background:#ffebee;color:#b71c1c;padding:.6rem;border-radius:6px;font-weight:bold}
+/* 句の区切り（音と音の間の縦線）。太い線 = 句の始まり */
+.gap{display:inline-block;position:relative;width:.8rem;height:4.4rem;margin:0;padding:0;vertical-align:middle}
+.gap::after{content:"";position:absolute;left:50%;top:.2rem;bottom:.2rem;border-left:2px dashed transparent}
+.gap.on::after{border-left:4px solid #333}
+button.gap{border:none;border-radius:3px;background:transparent;font-size:0;cursor:pointer}
+button.gap::after{border-left-color:#bbb}
+button.gap.on::after{border-left:4px solid #333}
+button.gap:hover{background:#ffe0b2}
+button.gap:focus-visible,.editable .mora:focus-visible{outline:3px solid #6a1b9a;outline-offset:1px}
+.hint{font-size:.95rem;margin:.4rem 0;color:#333}
+.note{background:#fff3e0;color:#e65100;padding:.4rem .6rem;border-radius:6px;margin:.4rem 0}
+.ctext{font-size:1.3rem;margin-right:.6rem}
+.cand.natural{border-color:#2e7d32;background:#f1f8f1}
+.cand.unnatural{border-color:#c62828;background:#fdf1f1}

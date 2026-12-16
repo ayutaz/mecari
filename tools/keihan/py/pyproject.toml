@@ -1,0 +1,30 @@
+# Copyright 2026 The Mecari Keihan fork contributors.
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "keihan-tools"
+version = "0.1.0"
+description = "Tools for the Keihan (Kansai) pitch-accent fork of Mecari: data, rules, evaluation and review."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+keihan-eval = "keihan_tools.evaluate:main"
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+converter = [
+    "mecab-python3>=1.0.12",
+    "scikit-learn>=1.10.0",
+    "unidic-lite>=1.0.8",
+]
+dev = [
+    "pytest>=9.2.0",
+    {include-group = "converter"},
+]

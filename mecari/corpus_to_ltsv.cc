@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,7 +15,9 @@
 
 #include "mecari/corpus_to_ltsv.h"
 
+#include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/status/status.h"
@@ -29,6 +32,7 @@
 #include "google/protobuf/repeated_ptr_field.h"
 #include "mecari/corpus.pb.h"
 #include "mecari/japanese_moras.h"
+#include "mecari/keihan/pitch_pattern.h"
 
 namespace mecari {
 
@@ -37,6 +41,9 @@ absl::Status ToString(const Token::PronPart& part, std::string* out,
   if ((flags & LTSV_OUTPUT_SKIP_ACCENTS) == 0 && part.has_accent()) {
     if (part.accent().begin_group()) {
       *out += '^';
+      // Keihan-type low-onset register. Only on phrase starts: continuation
+      // parts take it from their phrase start when read back.
+      if (part.accent().low_onset()) *out += 'L';
     } else if ((flags & LTSV_OUTPUT_NO_ACCENT_CONTINUATION_MARKERS) == 0) {
       *out += '>';
     }
@@ -167,15 +174,87 @@ absl::Status ToLTSV(const Token& token, std::string* out, int flags) {
 
   if ((flags & LTSV_OUTPUT_SKIP_SUMMARY) == 0 && !token.summary().empty())
     add("summary", token.summary());
+
+  // Keihan-type lexical accents of the word (on its first pron part), in Ueno
+  // notation. Written last, as in the data track's dictionary.
+  if ((flags & LTSV_OUTPUT_SKIP_LEXICAL_ACCENTS) == 0 &&
+      !token.pron_parts().empty() &&
+      !token.pron_parts(0).keihan_lex_accent().empty()) {
+    add("keihan_accent",
+        absl::StrJoin(token.pron_parts(0).keihan_lex_accent(), ",",
+                      [](std::string* out,
+                         const Token::PronPart::KeihanLexAccent& accent) {
+                        absl::StrAppend(out, accent.low_onset() ? "L" : "H",
+                                        accent.type());
+                      }));
+  }
   return absl::OkStatus();
 }
 
+namespace {
+
+// `low_onset` and `pitch` columns of each token of `sentence` (both empty for
+// tokens without an accented pron part). See LTSV_OUTPUT_KEIHAN_FIELDS.
+absl::StatusOr<std::vector<std::pair<std::string, std::string>>>
+KeihanFieldsOfTokens(const AnnotatedSentence& sentence) {
+  std::vector<KeihanPitchPart> parts;
+  for (const auto& token : sentence.tokens()) {
+    for (const auto& part : token.pron_parts()) {
+      parts.push_back(
+          {.mora_count = static_cast<int>(LengthInMora(part.pron())),
+           .has_accent = part.has_accent(),
+           .phrase_start = part.accent().begin_group(),
+           .low_onset = part.accent().low_onset(),
+           .type = static_cast<int>(part.accent().type())});
+    }
+  }
+  ABSL_ASSIGN_OR_RETURN(const std::vector<KeihanPartPitch> pitches,
+                        KeihanPhrasePitches(parts));
+  std::vector<std::pair<std::string, std::string>> result;
+  result.reserve(sentence.tokens_size());
+  size_t i = 0;
+  for (const auto& token : sentence.tokens()) {
+    std::vector<std::string> low_onsets, patterns;
+    bool any_accent = false;
+    for (const auto& part : token.pron_parts()) {
+      const KeihanPartPitch& pitch = pitches[i++];
+      if (part.has_accent()) {
+        any_accent = true;
+        low_onsets.push_back(pitch.low_onset ? "true" : "false");
+        patterns.push_back(pitch.pitch);
+      } else {
+        low_onsets.push_back("-");
+        patterns.push_back("-");
+      }
+    }
+    if (any_accent) {
+      result.emplace_back(absl::StrJoin(low_onsets, " "),
+                          absl::StrJoin(patterns, " "));
+    } else {
+      result.emplace_back();
+    }
+  }
+  return result;
+}
+
+}  // namespace
+
 absl::Status ToLTSV(const AnnotatedSentence& sentence, std::string* out,
                     int flags) {
-  for (const auto& token : sentence.tokens()) {
-    ABSL_RETURN_IF_ERROR(ToLTSV(token, out, flags))
+  std::vector<std::pair<std::string, std::string>> keihan_fields;
+  if ((flags & LTSV_OUTPUT_KEIHAN_FIELDS) != 0) {
+    ABSL_ASSIGN_OR_RETURN(keihan_fields, KeihanFieldsOfTokens(sentence),
+                          _ << "in:\n"
+                            << google::protobuf::Utf8Format(sentence));
+  }
+  for (int i = 0; i < sentence.tokens_size(); ++i) {
+    ABSL_RETURN_IF_ERROR(ToLTSV(sentence.tokens(i), out, flags))
         << "in:\n"
         << google::protobuf::Utf8Format(sentence);
+    if (!keihan_fields.empty() && !keihan_fields[i].second.empty()) {
+      absl::StrAppend(out, "\tlow_onset:", keihan_fields[i].first,
+                      "\tpitch:", keihan_fields[i].second);
+    }
     *out += '\n';
   }
   return absl::OkStatus();

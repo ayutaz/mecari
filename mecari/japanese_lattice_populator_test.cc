@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "mecari/japanese_lattice_populator.h"
 
+#include <cstddef>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -31,6 +33,7 @@
 #include "mecari/char_category/japanese_char_categories.h"
 #include "mecari/corpus.pb.h"
 #include "mecari/japanese_lattice_populator_resources.h"
+#include "mecari/keihan_lexical_accent.h"
 #include "mecari/lexicon/builder/japanese_dictionary_builder.h"
 #include "mecari/lexicon/builder/japanese_lexicon_builder.h"
 #include "mecari/lexicon/japanese_lexicon.h"
@@ -42,6 +45,8 @@
 
 namespace mecari {
 namespace {
+
+using ::testing::ElementsAre;
 
 using Node = BaseJapaneseNode<BaseJapaneseSubNode>;
 using Allocator = BaseJapaneseLatticeAllocator<Node>;
@@ -394,6 +399,46 @@ TEST_F(JapaneseLatticePopulatorTest, IterationMark) {
             "々 ∅ 1 2\n"
             "々 さん 1 2 <- 山 さん\n"
             "々 やま 1 2 <- 山 やま\n");
+}
+
+// Keihan-type lexical accents of a (Keihan-type) lexicon reach the subnodes,
+// separately from the Tokyo-type ones, also through 々.
+TEST_F(JapaneseLatticePopulatorTest, KeihanLexAccents) {
+  JapaneseDictionaryBuilder builder;
+  Token token;
+  token.set_surface("雨");
+  auto& part = *token.add_pron_parts();
+  part.set_pron("あめ");
+  part.add_lex_accent_type(1);
+  part.add_keihan_lex_accent()->set_type(2);
+  part.mutable_keihan_lex_accent(0)->set_low_onset(true);
+  ABSL_ASSERT_OK(builder.Add(token));
+  ABSL_ASSERT_OK(builder.Add("飴", "あめ", {0}));
+  ABSL_ASSERT_OK(builder.Add("々", "∅"));
+  BuildDictionary(builder);
+
+  Lattice lattice;
+  ABSL_ASSERT_OK(lattice.SetText("雨々飴"));
+  ABSL_ASSERT_OK(MakePopulator(&lattice).PopulateNodes());
+  const KeihanLexicalAccent l2{.low_onset = true, .type = 2};
+  int num_checked = 0;
+  for (std::size_t end = 1; end <= 3; ++end) {
+    for (const Node* node : lattice.end_nodes(end)) {
+      if (node->subnodes.size() != 1 || node->subnodes[0].pron() != "あめ")
+        continue;
+      const auto& subnode = node->subnodes[0];
+      if (node->surface() == "飴") {
+        EXPECT_THAT(subnode.lex_accent_type(), ElementsAre(0));
+        EXPECT_TRUE(subnode.keihan_lex_accents().empty());
+      } else {
+        // 雨, and 々 repeating it.
+        EXPECT_THAT(subnode.lex_accent_type(), ElementsAre(1));
+        EXPECT_THAT(subnode.keihan_lex_accents(), ElementsAre(l2));
+      }
+      ++num_checked;
+    }
+  }
+  EXPECT_EQ(num_checked, 3);
 }
 
 TEST_F(JapaneseLatticePopulatorTest, LseqInUrl) {

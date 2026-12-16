@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -466,14 +467,190 @@ TYPED_TEST_P(FuzzyTokenToNodeAlignerTest, BoundaryMismatch) {
   EXPECT_EQ(NodeOracleAccentsDebugString(node), "ずらたんいぶらひもゔぃっち");
 }
 
-REGISTER_TYPED_TEST_SUITE_P(FuzzyTokenToNodeAlignerTest, Basic,
-                            TokenPronPartLongerThanSubNode,
-                            FuzzyMatchSameLengthPronMultipleParts,
-                            FuzzyMatchSameMoraCountLongerPron,
-                            FuzzyMatchSameMoraCountShorterPron,
-                            FuzzyMatchFewerMora,
-                            FuzzyMatchAccentShiftElongatedToSmall,
-                            FuzzyMatchMoreMora, BoundaryMismatch);
+// Keihan-type register: each subnode takes the register in effect where it
+// starts. Within a phrase, subnodes up to (and including) the one holding the
+// down-pitch have the phrase-start register; subnodes after it are
+// register-free (low_onset=false).
+template <typename NodeT>
+std::vector<bool> OracleLowOnsets(const NodeT& node) {
+  std::vector<bool> result;
+  for (const auto& subnode : node.subnodes) {
+    const auto accent = subnode.oracle_accent();
+    result.push_back(accent.has_value() && accent->low_onset);
+  }
+  return result;
+}
+
+TYPED_TEST_P(FuzzyTokenToNodeAlignerTest, KeihanRegisterFlatPhrase) {
+  using Node = TypeParam;
+
+  Token token = ParseTextProtoOrDie(R"pb(
+    surface: "空が"
+    pron_parts {
+      pron: "そら"
+      accent { begin_group: true low_onset: true }
+    }
+    pron_parts {
+      pron: "が"
+      accent { low_onset: true }
+    }
+  )pb");
+  auto aligner = this->MakeAligner(token);
+  Node node("空が");
+  const std::vector<std::pair<std::size_t, std::size_t>> alignments = {{0, 0},
+                                                                       {9, 9}};
+  {
+    node.set_prons({{"そら"}, {"が"}});
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lそら が");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, true));
+  }
+  {
+    node.set_prons({{"そ"}, {"らが"}});
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lそ らが");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, true));
+  }
+}
+
+TYPED_TEST_P(FuzzyTokenToNodeAlignerTest, KeihanRegisterAfterDownPitch) {
+  using Node = TypeParam;
+
+  // ^Lあめ!ら が: the down-pitch is after め.
+  Token token = ParseTextProtoOrDie(R"pb(
+    surface: "雨らが"
+    pron_parts {
+      pron: "あめら"
+      accent { begin_group: true type: 2 low_onset: true }
+    }
+    pron_parts {
+      pron: "が"
+      accent {}
+    }
+  )pb");
+  auto aligner = this->MakeAligner(token);
+  Node node("雨らが");
+  const std::vector<std::pair<std::size_t, std::size_t>> alignments = {
+      {0, 0}, {12, 12}};
+  {
+    node.set_prons({{"あめら"}, {"が"}});
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lあめ!ら が");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, false));
+  }
+  {
+    // ら starts after the down-pitch inside the low-onset token part.
+    node.set_prons({{"あめ"}, {"ら"}, {"が"}});
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lあめ! ら が");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, false, false));
+  }
+  {
+    // The subnode holding the down-pitch keeps the register.
+    node.set_prons({{"あ"}, {"めら"}, {"が"}});
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lあ め!ら が");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, true, false));
+  }
+}
+
+TYPED_TEST_P(FuzzyTokenToNodeAlignerTest, KeihanRegisterAcrossTokenParts) {
+  using Node = TypeParam;
+
+  // ^Lそ ら! お: the down-pitch is on a continuation part.
+  Token token = ParseTextProtoOrDie(R"pb(
+    surface: "空を"
+    pron_parts {
+      pron: "そ"
+      accent { begin_group: true low_onset: true }
+    }
+    pron_parts {
+      pron: "ら"
+      accent { type: 1 low_onset: true }
+    }
+    pron_parts {
+      pron: "お"
+      accent {}
+    }
+  )pb");
+  auto aligner = this->MakeAligner(token);
+  Node node("空を");
+  const std::vector<std::pair<std::size_t, std::size_t>> alignments = {{0, 0},
+                                                                       {9, 9}};
+  node.set_prons({{"そら"}, {"お"}});
+  EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+  EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lそら! お");
+  EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, false));
+}
+
+// A subnode may start inside one mora alignment pair (ぐぁ ↔ ぐ|あ). It takes
+// the register of the subnode before it, unless that one holds the
+// down-pitch.
+TYPED_TEST_P(FuzzyTokenToNodeAlignerTest,
+             KeihanRegisterSubnodeStartsInsideAlignmentPair) {
+  using Node = TypeParam;
+
+  Token token = ParseTextProtoOrDie(R"pb(
+    surface: "Guava"
+    pron_parts {
+      pron: "ぐぁば"
+      accent { begin_group: true low_onset: true }
+    }
+  )pb");
+  auto aligner = this->MakeAligner(token);
+  Node node("Guava");
+  node.set_prons({{"ぐ"}, {"あば"}});
+  const std::vector<std::pair<std::size_t, std::size_t>> alignments = {
+      {0, 0}, {6, 6}, {9, 9}};
+  {
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "^Lぐ あば");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, true));
+  }
+  {
+    // A low continuation part with the down-pitch after ぐぁ: ぐ holds it, so
+    // あば (starting inside the same pair) is after the down-pitch.
+    token.mutable_pron_parts(0)->mutable_accent()->set_begin_group(false);
+    token.mutable_pron_parts(0)->mutable_accent()->set_type(1);
+    EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+    EXPECT_EQ(NodeOracleAccentsDebugString(node), "ぐ! あば");
+    EXPECT_THAT(OracleLowOnsets(node), ElementsAre(true, false));
+  }
+}
+
+// Tokyo-type tokens never produce a low-onset oracle.
+TYPED_TEST_P(FuzzyTokenToNodeAlignerTest, TokyoHasNoRegister) {
+  using Node = TypeParam;
+
+  Token token = ParseTextProtoOrDie(R"pb(
+    surface: "空が"
+    pron_parts {
+      pron: "そら"
+      accent { begin_group: true type: 1 }
+    }
+    pron_parts {
+      pron: "が"
+      accent {}
+    }
+  )pb");
+  auto aligner = this->MakeAligner(token);
+  Node node("空が");
+  const std::vector<std::pair<std::size_t, std::size_t>> alignments = {{0, 0},
+                                                                       {9, 9}};
+  node.set_prons({{"そ"}, {"ら"}, {"が"}});
+  EXPECT_TRUE(aligner.PopulateMatchedAccent(0, 0, alignments, &node));
+  EXPECT_EQ(NodeOracleAccentsDebugString(node), "^そ! ら が");
+  EXPECT_THAT(OracleLowOnsets(node), ElementsAre(false, false, false));
+}
+
+REGISTER_TYPED_TEST_SUITE_P(
+    FuzzyTokenToNodeAlignerTest, Basic, KeihanRegisterFlatPhrase,
+    KeihanRegisterAfterDownPitch, KeihanRegisterAcrossTokenParts,
+    KeihanRegisterSubnodeStartsInsideAlignmentPair, TokyoHasNoRegister,
+    TokenPronPartLongerThanSubNode, FuzzyMatchSameLengthPronMultipleParts,
+    FuzzyMatchSameMoraCountLongerPron, FuzzyMatchSameMoraCountShorterPron,
+    FuzzyMatchFewerMora, FuzzyMatchAccentShiftElongatedToSmall,
+    FuzzyMatchMoreMora, BoundaryMismatch);
 
 INSTANTIATE_TYPED_TEST_SUITE_P(MecabNode, FuzzyTokenToNodeAlignerTest,
                                JapaneseNodeMecab);

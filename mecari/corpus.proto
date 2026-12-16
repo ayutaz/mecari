@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -42,6 +43,11 @@ message Token {
     message Accent {
       bool begin_group = 1;
       uint32 type = 2;  // 0,1,2,...
+      // Keihan-type register: true = low onset (低起式), mcorpus `^L`.
+      // Annotated on phrase starts; `PropagateAccentRegister()` copies it to
+      // the continuation parts up to the down-pitch (parts after it are
+      // false). Always false for Tokyo-type accents, and then not serialized.
+      bool low_onset = 3;
     }
 
     // Actual context sensitive accent label.
@@ -51,6 +57,21 @@ message Token {
     // An optional spelling using (kanji and/or kana) for this pronunciation.
     // For example, for the word is "10" the spelling may be "十".
     string spelling = 4;
+
+    // Keihan-type (京阪式) lexical accent in Ueno notation (H0, H2, L0, L2,
+    // ...): the register and the down-pitch position.
+    message KeihanLexAccent {
+      // Down-pitch position, as in `Accent.type` (0 = none).
+      uint32 type = 1;
+      // L (low onset, 低起式) when true, H (high onset, 高起式) otherwise.
+      bool low_onset = 2;
+    }
+
+    // Keihan-type lexical accents from the dictionary (LTSV column
+    // `keihan_accent`). Empty means unknown, and then nothing is serialized.
+    // Independent of the Tokyo-type `lex_accent_type`, which is kept as is.
+    // Usually dictionary-only.
+    repeated KeihanLexAccent keihan_lex_accent = 5;
   }
 
   string surface = 1;

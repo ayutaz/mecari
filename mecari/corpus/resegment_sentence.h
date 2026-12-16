@@ -1,4 +1,5 @@
 // Copyright 2026 Google LLC.
+// Modified 2026 by The Mecari Keihan fork contributors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -30,6 +31,8 @@
 #include "mecari/corpus/sentence_has_accents.h"
 #include "mecari/corpus_to_ltsv.h"
 #include "mecari/japanese_nodes_to_sentence.h"
+#include "mecari/pitch_accent/japanese_accent_label.h"
+#include "mecari/pitch_accent/japanese_corpus_pitch_accent.h"
 #include "mecari/special_prons.h"
 
 namespace mecari {
@@ -152,12 +155,11 @@ void PopulateSentenceForResegmentation(const AnnotatedSentence& input,
                                        AnnotatedSentence* output);
 
 template <typename AnalyzerT>
-absl::Status ResegmentSentence(const AnalyzerT& analyzer,
-                               const AnnotatedSentence& input_sentence,
-                               absl::string_view summary_prefix,
-                               bool fallback_without_accents,
-                               TrainingCorpus* output_corpus,
-                               TrainingCorpus* failed_output_corpus) {
+absl::Status ResegmentSentence(
+    const AnalyzerT& analyzer, const AnnotatedSentence& input_sentence,
+    absl::string_view summary_prefix, bool fallback_without_accents,
+    TrainingCorpus* output_corpus, TrainingCorpus* failed_output_corpus,
+    AccentSystem accent_system = AccentSystem::kTokyo) {
   AnnotatedSentence sentence_for_analysis, failed_accents_sentence;
   typename AnalyzerT::lattice_type lattice;
 
@@ -182,10 +184,15 @@ absl::Status ResegmentSentence(const AnalyzerT& analyzer,
   if (has_accents) {
     // We fix-up the accents (on ん and ー) after re-segmentation, because
     // re-segmentation might change some "ー" to vowels, making the previously
-    // invalid accents valid.
+    // invalid accents valid. Keihan-type accents keep them
+    // (`FixAccentsOnInvalidMora()` does nothing).
     for (std::size_t i = original_success_size;
          i < output_corpus->sentences_size(); ++i) {
-      FixAccentsOnInvalidMora(output_corpus->mutable_sentences(i));
+      FixAccentsOnInvalidMora(output_corpus->mutable_sentences(i),
+                              accent_system);
+      // Re-segmentation rebuilds the pron parts: re-propagate the Keihan-type
+      // register to the continuation parts (no-op without `^L`).
+      PropagateAccentRegister(output_corpus->mutable_sentences(i));
     }
   }
 
